@@ -111,6 +111,27 @@ for i in "${!order[@]}"; do
       [ "$cost" -eq 0 ] && break
     fi
   done
+  # best-effort cap: if every slot is at the limit, relax it and pick the
+  # least-loaded slot (lowest relation cost breaks ties).
+  if [ -z "$pick" ]; then
+    pickcount=999
+    pickcost=999
+    for (( k=0; k<slots; k++ )); do
+      n=$(( (start + k) % slots ))
+      cost=0
+      for q in ${related[$p]:-}; do
+        case " ${slot_pkgs[$n]:-} " in
+          *" $q "*) cost=$((cost + 1)) ;;
+        esac
+      done
+      c=${slot_count[$n]:-0}
+      if [ "$c" -lt "$pickcount" ] || { [ "$c" -eq "$pickcount" ] && [ "$cost" -lt "$pickcost" ]; }; then
+        pickcount=$c
+        pickcost=$cost
+        pick=$n
+      fi
+    done
+  fi
   [ -n "$pick" ] || { echo "enumerate.sh: no slot with capacity for $p" >&2; exit 1; }
   shard_of[$p]=$pick
   slot_pkgs[$pick]="${slot_pkgs[$pick]:-} $p "
