@@ -14,7 +14,7 @@ source=('mkFRkernel'
         'linux-cachyos-frugal'
         'linux-cachyos-frugal.hook'
         'README.md'
-        'initrd-latest.gz::https://gitlab.com/firstrib/firstrib/-/raw/master/latest/build_system/initrd-latest.gz')
+        'initrd-latest.gz::https://raw.githubusercontent.com/arozoid/firstrib_backup/main/initrd.gz')
 sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
