@@ -185,12 +185,13 @@ jobs:
               mkdir -p "$dest"
               bsdtar -xf "${dest}.zip" -C "$dest"
               rm -f "${dest}.zip"
-              if ! find "$dest" -type f -name '*.pkg.tar.*' | grep -q .; then
-                echo "::warning::$pkg skipped because dependency '$dep' produced no package artifact"
+              mapfile -t dep_pkgs < <(find "$dest" -type f \( -name "${dep}-[0-9]*.pkg.tar.*" -o -name "${dep}-[0-9]*-*.pkg.tar.*" \) | sort)
+              if [ "${#dep_pkgs[@]}" -eq 0 ]; then
+                echo "::warning::$pkg skipped because dependency '$dep' package file not found in slot $dslot"
                 skip=1
                 break
               fi
-              if ! pacman -U --noconfirm --needed $(find "$dest" -type f -name '*.pkg.tar.*'); then
+              if ! pacman -U --noconfirm --needed "${dep_pkgs[@]}"; then
                 echo "::warning::$pkg skipped because dependency '$dep' could not be installed"
                 skip=1
                 break
