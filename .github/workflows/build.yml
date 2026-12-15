@@ -140,7 +140,7 @@ jobs:
             for dep in ${deps_of[$idx]:-}; do
               if pacman -Q "$dep" >/dev/null 2>&1; then continue; fi
               # if a dependency failed to build in this slot, skip this package too
-              if printf '%s\n' "${failed[@]:-}" | grep -qx "$dep"; then
+              if [ "${#failed[@]}" -gt 0 ] && printf '%s\n' "${failed[@]}" | grep -qx "$dep"; then
                 echo "::warning::$pkg skipped because dependency '$dep' failed to build"
                 skip=1
                 break
