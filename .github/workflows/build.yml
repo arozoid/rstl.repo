@@ -190,7 +190,11 @@ jobs:
                 skip=1
                 break
               fi
-              pacman -U --noconfirm --needed $(find "$dest" -type f -name '*.pkg.tar.*')
+              if ! pacman -U --noconfirm --needed $(find "$dest" -type f -name '*.pkg.tar.*'); then
+                echo "::warning::$pkg skipped because dependency '$dep' could not be installed"
+                skip=1
+                break
+              fi
             done
             if [ "$skip" -eq 1 ]; then
               failed+=("$pkg")
