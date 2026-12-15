@@ -94,6 +94,9 @@ To regenerate repodata from existing RPMs without rebuilding:
 - `effectcraft`: Motion graphics and visual effects; an open-source, clean-room reimplementation of Adobe After Effects, rebuilt in pure Rust
 - `figcraft`: Interface design; an open-source, clean-room reimplementation of Figma, rebuilt in pure Rust
 - `filmcraft`: Video editing, color and sound; an open-source, clean-room reimplementation of Adobe Premiere Pro, rebuilt in pure Rust
+- `anicraft`: 2D vector animation studio; an open-source, clean-room reimplementation of Adobe Animate, rebuilt in pure Rust
+- `materialcraft`: Procedural materials; an open-source, node-based material designer, built in pure Rust
+- `texturecraft`: 3D texture painting; an open-source, modern texture painting application, built in pure Rust
 - `fzf-tab`: Replace zsh's default completion selection menu with fzf
 - `googledot-black`: Cursor theme inspired on Google — GoogleDot-Black only
 - `gridcraft`: Spreadsheets and data; an open-source, clean-room reimplementation of Microsoft Excel, rebuilt in pure Rust

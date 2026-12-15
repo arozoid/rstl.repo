@@ -18,6 +18,8 @@ build() {
   # the released tarball's Cargo.lock can drift from Cargo.toml; --locked
   # refuses to regenerate it, so refresh deps first, then lock deterministically
   cargo update
+  # ratatui-image 11.1.x breaks the Kitty::new signature used by myx 0.6.x
+  cargo update -p ratatui-image --precise 11.0.6
   cargo build --release --locked
 }
 

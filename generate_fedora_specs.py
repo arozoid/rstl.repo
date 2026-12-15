@@ -13,6 +13,7 @@ SPECS_DIR = os.path.join(REPO_DIR, "fedora", "specs")
 APPIMAGE_PKGS = {
     "vectorcraft", "filmcraft", "photocraft", "pdfcraft", "lightcraft",
     "designcraft", "effectcraft", "figcraft", "soundcraft", "cadcraft",
+    "anicraft", "materialcraft", "texturecraft",
 }
 
 BINARY_ZIP_PKGS = {
@@ -166,6 +167,7 @@ def spec_header(info):
         "libxkbcommon-x11": "libxkbcommon-x11",
         "vulkan-icd-loader": "vulkan-loader",
         "wayland": "wayland",
+        "fuse2": "fuse fuse-libs",
         "bash": "bash",
         "libstdc++": "libstdc++",
         "zlib": "zlib",
@@ -239,33 +241,21 @@ mkdir -p %{{buildroot}}/usr/share/metainfo
 mkdir -p %{{buildroot}}/usr/share/mime/packages
 mkdir -p %{{buildroot}}/usr/share/licenses/%{{name}}
 
+install -m 0755 %{{SOURCE0}} %{{buildroot}}/usr/bin/%{{name}}
+
+# extract only desktop integration metadata (app is shipped as the AppImage itself)
 chmod +x %{{SOURCE0}}
-./%{{SOURCE0}} --appimage-extract >/dev/null
-
-install -m 0755 squashfs-root/usr/bin/%{{name}} %{{buildroot}}/usr/bin/%{{name}}
-
-# Install CLI if present
-if [ -f squashfs-root/usr/bin/%{{name}}-cli ]; then
-    install -m 0755 squashfs-root/usr/bin/%{{name}}-cli %{{buildroot}}/usr/bin/%{{name}}-cli
+./%{{SOURCE0}} --appimage-extract usr/share >/dev/null 2>&1 || true
+if [ -d squashfs-root/usr/share/applications ]; then
+    install -m 0644 squashfs-root/usr/share/applications/*.desktop %{{buildroot}}/usr/share/applications/ || true
 fi
-
-# Install desktop file
-if [ -f squashfs-root/usr/share/applications/*.desktop ]; then
-    install -m 0644 squashfs-root/usr/share/applications/*.desktop %{{buildroot}}/usr/share/applications/
-fi
-
-# Install icons
 if [ -d squashfs-root/usr/share/icons ]; then
     cp -a squashfs-root/usr/share/icons %{{buildroot}}/usr/share/
 fi
-
-# Install metainfo
 if [ -d squashfs-root/usr/share/metainfo ]; then
     install -m 0644 squashfs-root/usr/share/metainfo/* %{{buildroot}}/usr/share/metainfo/
 fi
-
-# Install mime
-if [ -d squashfs-root/usr/share/mime ]; then
+if [ -d squashfs-root/usr/share/mime/packages ]; then
     install -m 0644 squashfs-root/usr/share/mime/packages/* %{{buildroot}}/usr/share/mime/packages/
 fi
 
@@ -275,7 +265,6 @@ install -m 0644 %{{SOURCE2}} %{{buildroot}}/usr/share/licenses/%{{name}}/LICENSE
 """
         files = """%files
 /usr/bin/%{name}
-/usr/bin/%{name}-cli
 /usr/share/applications/*
 /usr/share/icons/*
 /usr/share/metainfo/*

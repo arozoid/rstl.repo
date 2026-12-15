@@ -76,6 +76,9 @@ the number of releases to retain can be changed through `RELEASES_TO_KEEP` at th
 | `lightcraft` | photo library and raw development; clean-room reimplementation of adobe lightroom in pure rust |
 | `designcraft` | page layout and publishing; clean-room reimplementation of adobe indesign in pure rust |
 | `effectcraft` | motion graphics and visual effects; clean-room reimplementation of adobe after effects in pure rust |
+| `anicraft` | 2d vector animation studio; clean-room reimplementation of adobe animate in pure rust |
+| `materialcraft` | procedural materials; node-based material designer in pure rust |
+| `texturecraft` | 3d texture painting; modern texture painting application in pure rust |
 | `wordcraft` | writing and document design; clean-room reimplementation of microsoft word in pure rust |
 | `gridcraft` | spreadsheets and data; clean-room reimplementation of microsoft excel in pure rust |
 | `deckcraft` | presentations and slide shows; clean-room reimplementation of microsoft powerpoint in pure rust |

@@ -13,7 +13,7 @@ BuildArch:      noarch
 BuildRequires:  coreutils
 BuildRequires:  findutils
 
-Requires:       dbus glibc libgcc libglvnd libX11 libxcb libXcursor libXi libxkbcommon libxkbcommon-x11 vulkan-loader wayland
+Requires:       dbus glibc libgcc libglvnd libX11 libxcb libXcursor libXi libxkbcommon libxkbcommon-x11 vulkan-loader wayland fuse fuse-libs
 
 %description
 Photo library and raw development; an open-source, clean-room reimplementation of Adobe Lightroom, rebuilt in pure Rust
@@ -32,33 +32,21 @@ mkdir -p %{buildroot}/usr/share/metainfo
 mkdir -p %{buildroot}/usr/share/mime/packages
 mkdir -p %{buildroot}/usr/share/licenses/%{name}
 
+install -m 0755 %{SOURCE0} %{buildroot}/usr/bin/%{name}
+
+# extract only desktop integration metadata (app is shipped as the AppImage itself)
 chmod +x %{SOURCE0}
-./%{SOURCE0} --appimage-extract >/dev/null
-
-install -m 0755 squashfs-root/usr/bin/%{name} %{buildroot}/usr/bin/%{name}
-
-# Install CLI if present
-if [ -f squashfs-root/usr/bin/%{name}-cli ]; then
-    install -m 0755 squashfs-root/usr/bin/%{name}-cli %{buildroot}/usr/bin/%{name}-cli
+./%{SOURCE0} --appimage-extract usr/share >/dev/null 2>&1 || true
+if [ -d squashfs-root/usr/share/applications ]; then
+    install -m 0644 squashfs-root/usr/share/applications/*.desktop %{buildroot}/usr/share/applications/ || true
 fi
-
-# Install desktop file
-if [ -f squashfs-root/usr/share/applications/*.desktop ]; then
-    install -m 0644 squashfs-root/usr/share/applications/*.desktop %{buildroot}/usr/share/applications/
-fi
-
-# Install icons
 if [ -d squashfs-root/usr/share/icons ]; then
     cp -a squashfs-root/usr/share/icons %{buildroot}/usr/share/
 fi
-
-# Install metainfo
 if [ -d squashfs-root/usr/share/metainfo ]; then
     install -m 0644 squashfs-root/usr/share/metainfo/* %{buildroot}/usr/share/metainfo/
 fi
-
-# Install mime
-if [ -d squashfs-root/usr/share/mime ]; then
+if [ -d squashfs-root/usr/share/mime/packages ]; then
     install -m 0644 squashfs-root/usr/share/mime/packages/* %{buildroot}/usr/share/mime/packages/
 fi
 
