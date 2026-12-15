@@ -54,6 +54,7 @@ declare -A map=(
   [vulkan-icd-loader]=vulkan-loader
   [wayland]='libwayland-client libwayland-cursor libwayland-egl'
   [wayland-protocols]=wayland-protocols-devel
+  [fuse2]='fuse fuse-libs'
   [zlib]=zlib-ng-compat
   [networkmanager]=NetworkManager
   [bluez-utils]=bluez
