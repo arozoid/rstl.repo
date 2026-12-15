@@ -9,7 +9,7 @@ license=(MIT)
 depends=(xeo git)
 makedepends=(rustup)
 # auto: date
-_commit=""
+_commit="master"
 source=("$pkgname-$pkgver.tar.gz::$url/archive/$_commit.tar.gz")
 sha256sums=('SKIP')
 

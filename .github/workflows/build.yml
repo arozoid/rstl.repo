@@ -132,11 +132,19 @@ jobs:
           fi
 
           mkdir -p /tmp/deps
+          failed=()
           for idx in "${!packages[@]}"; do
             pkg="${packages[$idx]}"
             echo "::group::Building $pkg (slot $shard)"
+            skip=0
             for dep in ${deps_of[$idx]:-}; do
               if pacman -Q "$dep" >/dev/null 2>&1; then continue; fi
+              # if a dependency failed to build in this slot, skip this package too
+              if printf '%s\n' "${failed[@]:-}" | grep -qx "$dep"; then
+                echo "::warning::$pkg skipped because dependency '$dep' failed to build"
+                skip=1
+                break
+              fi
               dslot=$(printf '%s' "$my_shard" | jq -r --arg p "$dep" '.[$p] // ""')
               if [ -z "$dslot" ]; then
                 echo "::error::$pkg needs '$dep' which has no shard assignment" >&2
@@ -149,17 +157,19 @@ jobs:
               dl_err="$(mktemp)"
               dest="/tmp/deps/$dslot"
               tries=0
+              got=0
               while :; do
                 aid=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts" \
                       --jq ".artifacts[] | select(.name == \"shard-$dslot\") | .id" 2>"$dl_err" | head -1)
                 if [ -n "$aid" ] && gh api -H "Accept: application/vnd.github+json" \
                     "repos/${GITHUB_REPOSITORY}/actions/artifacts/${aid}/zip" > "${dest}.zip" 2>"$dl_err"; then
+                  got=1
                   break
                 fi
                 tries=$((tries + 1))
                 if [ "$tries" -ge 360 ]; then
-                  echo "::error::timed out fetching shard-$dslot ($dep): $(tail -c 500 "$dl_err")" >&2
-                  exit 1
+                  echo "::warning::timed out fetching shard-$dslot ($dep) for $pkg: $(tail -c 500 "$dl_err")" >&2
+                  break
                 fi
                 if [ $((tries % 6)) -eq 0 ]; then
                   echo "::warning::waiting for shard-$dslot ($dep) — ${tries}0s: $(tail -c 500 "$dl_err")" >&2
@@ -167,14 +177,36 @@ jobs:
                 sleep 10
                 : > "$dl_err"
               done
+              if [ "$got" -ne 1 ]; then
+                echo "::warning::$pkg skipped because dependency '$dep' (slot $dslot) was unavailable"
+                skip=1
+                break
+              fi
               mkdir -p "$dest"
               bsdtar -xf "${dest}.zip" -C "$dest"
               rm -f "${dest}.zip"
+              if ! find "$dest" -type f -name '*.pkg.tar.*' | grep -q .; then
+                echo "::warning::$pkg skipped because dependency '$dep' produced no package artifact"
+                skip=1
+                break
+              fi
               pacman -U --noconfirm --needed $(find "$dest" -type f -name '*.pkg.tar.*')
             done
-            bash .github/scripts/build-pkg.sh "$pkg"
+            if [ "$skip" -eq 1 ]; then
+              failed+=("$pkg")
+              echo "::endgroup::"
+              continue
+            fi
+            if ! bash .github/scripts/build-pkg.sh "$pkg"; then
+              echo "::warning::$pkg build failed; keeping older published version"
+              failed+=("$pkg")
+              rm -rf "out/$pkg" "/tmp/build-$pkg" || true
+            fi
             echo "::endgroup::"
           done
+          if [ "${#failed[@]}" -gt 0 ]; then
+            echo "::warning::failed/skipped packages on slot $shard: ${failed[*]}"
+          fi
           echo "count=${#packages[@]}" >> "$GITHUB_OUTPUT"
 
       - name: Upload slot artifacts
