@@ -112,39 +112,23 @@ more details are available in [`pkgbuilds/linux-cachyos-frugal/README.md`](pkgbu
 
 ## usage - arch linux (pacman)
 
-add the following to `/etc/pacman.conf`:
-
-```ini
-[rstl-repo]
-SigLevel = Optional TrustAll
-Server = https://arozoid.github.io/rstl.repo/arch/
-```
-
-the repository is also available from the site root (`https://arozoid.github.io/rstl.repo`) for backwards compatibility.
-
-then sync your package databases:
+download the `.pkg.tar.zst` file you want from the [latest release](https://github.com/arozoid/rstl.repo/releases/latest), then install it directly:
 
 ```bash
-sudo pacman -Syu
+sudo pacman -U ./<package>-<version>-1-x86_64.pkg.tar.zst
 ```
+
+the GitHub Pages site now redirects to the releases page; it no longer hosts a pacman repository. older snapshots remain available from the previous releases.
 
 ## usage - fedora (dnf)
 
-add the repository as `/etc/yum.repos.d/rstl.repo`:
-
-```ini
-[rstl-repo]
-name=rstl.repo
-baseurl=https://arozoid.github.io/rstl.repo/fedora/
-enabled=1
-gpgcheck=0
-```
-
-refresh the repository metadata:
+download the `.rpm` file you want from the [latest release](https://github.com/arozoid/rstl.repo/releases/latest), then install it directly:
 
 ```bash
-sudo dnf makecache
+sudo dnf install ./<package>-<version>-1.x86_64.rpm
 ```
+
+the GitHub Pages site now redirects to the releases page; it no longer hosts a dnf repository. older snapshots remain available from the previous releases.
 
 ### building RPMs
 
@@ -165,21 +149,13 @@ this requires `rpmbuild`, available through the `rpm-build` package.
 
 ## usage - void linux (xbps)
 
-add the repository to `/etc/xbps.d/0-rstl.conf`:
-
-```ini
-repository=https://arozoid.github.io/rstl.repo/void
-```
-
-then sync the repository:
+download the `.xbps` file you want from the [latest release](https://github.com/arozoid/rstl.repo/releases/latest), then install it directly:
 
 ```bash
-sudo xbps-install -S
+sudo xbps-install -y ./<package>-<version>_1.x86_64.xbps
 ```
 
-you'll need to accept the repository signing key the first time you sync.
-
-the `0-` filename prefix makes rstl.repo take precedence over packages with the same names in the official void repositories. the rstl.sway installers handle creating this file and importing the signing key automatically on void systems.
+the GitHub Pages site now redirects to the releases page; it no longer hosts an xbps repository. older snapshots remain available from the previous releases.
 
 ## adding a new package
 

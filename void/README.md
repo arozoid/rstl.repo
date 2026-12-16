@@ -22,35 +22,18 @@ void/
 └── README.md            # this file
 ```
 
-## Using as an XBPS repository
+## Installing from a release
 
-Add the repository to `/etc/xbps.d/0-rstl.conf`:
-
-```ini
-repository=https://arozoid.github.io/rstl.repo/void
-```
-
-The `0-` prefix makes it the first repository in the list, so rstl.repo builds
-(and custom packages such as `yambar` or `ttf-jetbrains-mono-nerd-min`) take
-precedence over same-named packages in the official Void repositories.
-
-Then sync:
+Download the `.xbps` file you want from the [latest release](https://github.com/arozoid/rstl.repo/releases/latest), then install it directly:
 
 ```bash
-sudo xbps-install -S
+sudo xbps-install -y ./<package>-<version>_1.x86_64.xbps
 ```
 
-The first sync asks whether to import the repository's RSA public key. Accept
-it; the fingerprint is shown in the prompt. The `rstl.sway` installers import
-it automatically (`bin/install`, `bin/minstall`, `bin/binstall`).
+The GitHub Pages site redirects to the releases page; it no longer hosts an
+XBPS repository. Older snapshots remain available from the previous releases.
 
-Install packages exactly like from any other repository:
-
-```bash
-sudo xbps-install -S yambar clipse rstl-pick rovr
-```
-
-Using a local checkout instead of GitHub Pages:
+Using a local checkout instead:
 
 ```ini
 repository=file:///home/youruser/rstl.repo/void/repo

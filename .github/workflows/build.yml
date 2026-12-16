@@ -19,8 +19,8 @@ concurrency:
 
 env:
   # Each release is a full snapshot of every package. Keeping three releases
-  # means the repository always carries the current build plus the two
-  # previous weekly builds, so old versions stay installable for ~3 weeks.
+  # means downloads always carry the current build plus the two previous
+  # weekly builds, so old versions stay installable for ~3 weeks.
   RELEASES_TO_KEEP: 3
 
 jobs:
@@ -224,10 +224,9 @@ jobs:
 
   # -------------------------------------------------------------------------
   # rpm — mirror the finished Arch packages as Fedora RPMs (pkg2rpm.sh reads
-  # metadata from the built .pkg.tar.*), build python-toml (not packaged by
-  # Fedora anymore) and publish a createrepo_c dnf repo alongside the pacman
-  # repo. Runs parallel to assemble; assemble waits for it and picks the
-  # result up as fedora/.
+  # metadata from the built .pkg.tar.*) and build python-toml (not packaged by
+  # Fedora anymore). Runs in parallel with void; publish-release waits for both
+  # and uploads their packages as release assets.
   # -------------------------------------------------------------------------
   rpm:
     needs: [enumerate, build]
@@ -300,10 +299,9 @@ jobs:
           retention-days: 1
 
   # -------------------------------------------------------------------------
-  # void — mirror the finished Arch packages as Void XBPS packages, register
-  # them with xbps-rindex and publish a signed xbps repository alongside the
-  # pacman and dnf repos. Runs parallel to rpm; assemble waits for both and
-  # picks the result up as void/.
+  # void — mirror the finished Arch packages as Void XBPS packages and register
+  # them with xbps-rindex. Runs in parallel with rpm; publish-release waits for
+  # both and uploads their packages as release assets.
   # -------------------------------------------------------------------------
   void:
     needs: [enumerate, build]
@@ -428,7 +426,7 @@ jobs:
             --title "Package snapshot $(date -u +%Y-%m-%d\ %H:%M\ UTC)" \
             --notes "rstl.repo snapshot for Arch Linux, Fedora and Void Linux
           > built from \`${GITHUB_SHA}\` by run ${GITHUB_RUN_ID}
-          published repo is assembled from the last $((RELEASES_TO_KEEP)) releases (inclusive of this one) in order to keep up old repos running for 2-3 weeks
+          the latest $((RELEASES_TO_KEEP)) snapshots (including this one) are kept so older versions stay downloadable for 2-3 weeks
 
           the rest are pruned to save space" \
             --latest
@@ -437,212 +435,25 @@ jobs:
           echo "published $tag"
 
   # -------------------------------------------------------------------------
-  # arch-repo — download the current and previous releases, merge their Arch
-  # packages and rebuild the pacman database.
+  # pages — the site is only a redirect to GitHub Releases. Releases carry
+  # every package for Arch/Fedora/Void; hosting those binaries on Pages
+  # exceeded the 1 GB artifact limit, so no package files are collected here.
   # -------------------------------------------------------------------------
-  arch-repo:
+  pages:
     needs: publish-release
     runs-on: ubuntu-latest
-    container:
-      image: archlinux:base-devel
-      options: --user root
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
     steps:
-      - name: Install tools
-        run: pacman -Syu --noconfirm git github-cli pacman-contrib jq
-
       - uses: actions/checkout@v7
 
-      - name: Download recent releases
-        run: >-
-          bash .github/scripts/download-releases.sh
-          /tmp/releases "${{ env.RELEASES_TO_KEEP }}" '*.pkg.tar.*'
+      - name: Generate redirects
+        run: bash .github/scripts/gen-site.sh "$PWD/site" "$GITHUB_REPOSITORY"
 
-      - name: Merge Arch packages and rebuild database
-        run: |
-          set -euo pipefail
-          mkdir -p /tmp/repo/arch
-          # Oldest release first, so a rebuilt same-version package from the
-          # newest snapshot always wins.
-          while IFS= read -r d; do
-            find "$d" -type f -name '*.pkg.tar.*' ! -name '*.sig' \
-              -exec cp -f -t /tmp/repo/arch {} +
-          done < <(find /tmp/releases -mindepth 1 -maxdepth 1 -type d | sort)
-          cd /tmp/repo/arch
-          repo-add -n rstl-repo.db.tar.gz *.pkg.tar.*
-          echo "arch packages: $(find . -name '*.pkg.tar.*' ! -name '*.sig' | wc -l)"
-
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-pages-artifact@v5
         with:
-          name: arch-repo
-          path: /tmp/repo/arch
-          retention-days: 1
-
-  # -------------------------------------------------------------------------
-  # fedora-repo — merge RPMs from the current and previous releases and
-  # regenerate the dnf repository metadata.
-  # -------------------------------------------------------------------------
-  fedora-repo:
-    needs: publish-release
-    runs-on: ubuntu-latest
-    container: fedora:latest
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-    steps:
-      - name: Install tools
-        run: dnf -y install createrepo_c gh git
-
-      - uses: actions/checkout@v7
-
-      - name: Download recent releases
-        run: >-
-          bash .github/scripts/download-releases.sh
-          /tmp/releases "${{ env.RELEASES_TO_KEEP }}" '*.rpm'
-
-      - name: Merge RPMs and rebuild metadata
-        run: |
-          set -euo pipefail
-          mkdir -p /tmp/repo/fedora
-          while IFS= read -r d; do
-            find "$d" -type f -name '*.rpm' \
-              -exec cp -f -t /tmp/repo/fedora {} +
-          done < <(find /tmp/releases -mindepth 1 -maxdepth 1 -type d | sort)
-          createrepo_c /tmp/repo/fedora
-          printf '%s\n' \
-            '[rstl-repo]' \
-            'name=rstl.repo' \
-            'baseurl=https://arozoid.github.io/rstl.repo/fedora/' \
-            'enabled=1' \
-            'gpgcheck=0' > /tmp/repo/fedora/rstl.repo
-          echo "fedora packages: $(find /tmp/repo/fedora -maxdepth 1 -name '*.rpm' | wc -l)"
-
-      - uses: actions/upload-artifact@v5
-        with:
-          name: fedora-repo
-          path: /tmp/repo/fedora
-          retention-days: 1
-
-  # -------------------------------------------------------------------------
-  # void-repo — merge XBPS packages from the current and previous releases and
-  # rebuild/sign the xbps repository index.
-  # -------------------------------------------------------------------------
-  void-repo:
-    needs: publish-release
-    runs-on: ubuntu-latest
-    container: ghcr.io/void-linux/void-glibc-full:latest
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-    steps:
-      - name: Install tools
-        shell: sh
-        run: xbps-install -Sy bash git curl zstd tar xbps github-cli
-
-      - uses: actions/checkout@v7
-
-      - name: Download recent releases
-        shell: bash
-        run: >-
-          bash .github/scripts/download-releases.sh
-          /tmp/releases "${{ env.RELEASES_TO_KEEP }}" '*.xbps'
-
-      - name: Merge XBPS packages and rebuild index
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p /tmp/repo/void
-          while IFS= read -r d; do
-            find "$d" -type f -name '*.xbps' \
-              -exec cp -f -t /tmp/repo/void {} +
-          done < <(find /tmp/releases -mindepth 1 -maxdepth 1 -type d | sort)
-          xbps-rindex -a /tmp/repo/void/*.xbps
-          xbps-rindex -s \
-            --privkey void/keys/rstl-repo.pem \
-            --signedby "rstl.repo <rstl@arozoid.github.io>" \
-            /tmp/repo/void
-          xbps-rindex -S --privkey void/keys/rstl-repo.pem /tmp/repo/void/*.xbps
-          echo "void packages: $(find /tmp/repo/void -maxdepth 1 -name '*.xbps' | wc -l)"
-
-      - uses: actions/upload-artifact@v5
-        with:
-          name: void-repo
-          path: /tmp/repo/void
-          retention-days: 1
-
-  # -------------------------------------------------------------------------
-  # assemble — collect the three merged repositories, generate the static site
-  # and hand the tree to the Pages deploy.
-  # -------------------------------------------------------------------------
-  assemble:
-    needs: [arch-repo, fedora-repo, void-repo]
-    runs-on: ubuntu-latest
-    container:
-      image: archlinux:base-devel
-      options: --user root
-    steps:
-      - name: Install git
-        run: pacman -Syu --noconfirm git
-
-      - uses: actions/checkout@v7
-
-      - name: Collect Arch repo
-        uses: actions/download-artifact@v5
-        with:
-          name: arch-repo
-          path: /tmp/repo/arch
-
-      - name: Collect Fedora repo
-        uses: actions/download-artifact@v5
-        with:
-          name: fedora-repo
-          path: /tmp/repo/fedora
-
-      - name: Collect Void repo
-        uses: actions/download-artifact@v5
-        with:
-          name: void-repo
-          path: /tmp/repo/void
-
-      - name: Verify collected repositories
-        run: |
-          set -euo pipefail
-          test -n "$(find /tmp/repo/arch -type f -name '*.pkg.tar.*' | head -1)" \
-            || { echo "::error::no Arch packages collected" >&2; exit 1; }
-          test -n "$(find /tmp/repo/arch -type f -name 'rstl-repo.db.tar.gz' | head -1)" \
-            || { echo "::error::no Arch db collected" >&2; exit 1; }
-          test -n "$(find /tmp/repo/fedora -type f -name '*.rpm' | head -1)" \
-            || { echo "::error::no Fedora packages collected" >&2; exit 1; }
-          test -n "$(find /tmp/repo/void -type f -name '*.xbps' | head -1)" \
-            || { echo "::error::no Void packages collected" >&2; exit 1; }
-
-      - name: Link the Arch repo from the root
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          cd /tmp/repo
-          # Backwards compatibility: the old `Server = .../rstl.repo/` keeps
-          # working. The Pages uploader dereferences symlinks, so the published
-          # root contains real files, but the tree has a single source of truth.
-          pkgs=(arch/*.pkg.tar.*)
-          dbs=(arch/rstl-repo.*)
-          [ "${#pkgs[@]}" -gt 0 ] || { echo "::error::no arch packages to link" >&2; exit 1; }
-          [ "${#dbs[@]}" -gt 0 ] || { echo "::error::no arch db files to link" >&2; exit 1; }
-          ln -sf "${pkgs[@]}" "${dbs[@]}" .
-          ls -la
-
-      - name: Generate site
-        run: bash .github/scripts/gen-site.sh /tmp/repo
-
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v5
-        with:
-          path: /tmp/repo
+          path: site
 
   deploy:
-    needs: assemble
+    needs: pages
     runs-on: ubuntu-latest
     environment:
       name: github-pages

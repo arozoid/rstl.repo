@@ -18,41 +18,17 @@ fedora/
 └── README.md                        # This file
 ```
 
-The CI publishes a flat repository under `.../rstl.repo/fedora/`:
-RPMs sit next to `repodata/`, and a ready-to-copy `rstl.repo` is included.
+CI publishes each built RPM as an asset on the [latest release](https://github.com/arozoid/rstl.repo/releases/latest). The GitHub Pages site redirects there; it no longer hosts a DNF repository. Older snapshots remain available from the previous releases.
 
-## Using as a DNF repository
+## Installing from a release
 
-To add rstl.repo as a DNF repository on your Fedora system, create:
-
-**`/etc/yum.repos.d/rstl.repo`**
-
-```ini
-[rstl-repo]
-name=rstl.repo - Arch/ArtCraft packages for Fedora
-baseurl=https://arozoid.github.io/rstl.repo/fedora/
-enabled=1
-gpgcheck=0
-metadata_expire=1h
-```
-
-Or for a local file-based repo:
-
-```ini
-[rstl-repo]
-name=rstl.repo - local
-baseurl=file:///home/youruser/rstl.repo/fedora/x86_64/
-enabled=1
-gpgcheck=0
-metadata_expire=1h
-```
-
-Then:
+Download the `.rpm` file you want, then install it directly:
 
 ```bash
-sudo dnf makecache
-sudo dnf install vectorcraft gridcraft deckcraft
+sudo dnf install ./<package>-<version>-1.x86_64.rpm
 ```
+
+A local checkout can still build and use the `x86_64/` repository layout above with `baseurl=file:///home/youruser/rstl.repo/fedora/x86_64/`.
 
 ## Building RPMs
 
