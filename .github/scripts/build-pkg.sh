@@ -52,7 +52,8 @@ mv "$builddir"/*.pkg.tar.* "$out/"
 rm -rf "$builddir"
 
 if [ "$(id -u)" -eq 0 ]; then
-  pacman -U --noconfirm --needed "$out"/*.pkg.tar.* >/dev/null
+  pacman -U --noconfirm --needed "$out"/*.pkg.tar.* >/dev/null 2>&1 \
+    || echo "==> WARNING: could not install $pkg (continuing)"
 else
   sudo pacman -U --noconfirm --needed "$out"/*.pkg.tar.* >/dev/null 2>&1 \
     || echo "==> WARNING: could not install $pkg (continuing)"
