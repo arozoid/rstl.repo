@@ -611,6 +611,8 @@ jobs:
           set -euo pipefail
           test -n "$(find /tmp/repo/arch -type f -name '*.pkg.tar.*' | head -1)" \
             || { echo "::error::no Arch packages collected" >&2; exit 1; }
+          test -n "$(find /tmp/repo/arch -type f -name 'rstl-repo.db.tar.gz' | head -1)" \
+            || { echo "::error::no Arch db collected" >&2; exit 1; }
           test -n "$(find /tmp/repo/fedora -type f -name '*.rpm' | head -1)" \
             || { echo "::error::no Fedora packages collected" >&2; exit 1; }
           test -n "$(find /tmp/repo/void -type f -name '*.xbps' | head -1)" \
@@ -619,11 +621,16 @@ jobs:
       - name: Link the Arch repo from the root
         run: |
           set -euo pipefail
+          shopt -s nullglob
           cd /tmp/repo
           # Backwards compatibility: the old `Server = .../rstl.repo/` keeps
           # working. The Pages uploader dereferences symlinks, so the published
           # root contains real files, but the tree has a single source of truth.
-          ln -sf arch/*.pkg.tar.* arch/rstl-repo.* .
+          pkgs=(arch/*.pkg.tar.*)
+          dbs=(arch/rstl-repo.*)
+          [ "${#pkgs[@]}" -gt 0 ] || { echo "::error::no arch packages to link" >&2; exit 1; }
+          [ "${#dbs[@]}" -gt 0 ] || { echo "::error::no arch db files to link" >&2; exit 1; }
+          ln -sf "${pkgs[@]}" "${dbs[@]}" .
           ls -la
 
       - name: Generate site
