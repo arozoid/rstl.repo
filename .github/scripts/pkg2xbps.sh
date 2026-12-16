@@ -64,6 +64,7 @@ declare -A map=(
   [python-yaml]=python3-yaml
   [vulkan-icd-loader]=vulkan-loader
   [wayland]=wayland
+  [fuse2]=fuse
   [zlib]=zlib
 )
 
