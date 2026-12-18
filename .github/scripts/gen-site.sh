@@ -1,45 +1,66 @@
 #!/usr/bin/env bash
-# gen-site.sh <site-dir> [repository]
-#
-# Generate a tiny GitHub Pages site whose only job is to redirect visitors to
-# the rstl.repo GitHub Releases page. Package binaries and repository metadata
-# live on Releases, not here; this keeps the Pages artifact well below GitHub's
-# 1 GB upload limit.
+# gen-site.sh <repo-dir> [github-repo] [release-tag]
+# Generate a plain HTML site. Package metadata stays functional for package
+# managers; package binaries are served from GitHub Releases.
 set -euo pipefail
 
-site=${1:?usage: gen-site.sh <site-dir> [repository]}
+dir=${1:?usage: gen-site.sh <repo-dir> [github-repo] [release-tag]}
 repo=${2:-${GITHUB_REPOSITORY:-arozoid/rstl.repo}}
-target=${RELEASES_URL:-https://github.com/${repo}/releases/latest}
+tag=${3:-${RELEASE_TAG:-latest}}
+cd "$dir"
 
-mkdir -p "$site/arch" "$site/fedora" "$site/void"
+release_url="https://github.com/${repo}/releases/latest"
+download_base="https://github.com/${repo}/releases/latest/download"
 
-escaped=$(printf '%s' "$target" \
-  | sed -e 's/&/\&amp;/g' -e 's/"/\&quot;/g' -e "s/'/\&apos;/g" \
-        -e 's/</\&lt;/g' -e 's/>/\&gt;/g')
+escape() { sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
 
-write_redirect() {
-  local path=$1 label=$2
-  cat > "$path" <<EOF
+cat > index.html <<EOF
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="refresh" content="0; url=$escaped">
-<link rel="canonical" href="$escaped">
-<title>$label — rstl.repo</title>
+<title>rstl.repo</title>
 </head>
 <body>
-<p>Redirecting to <a href="$escaped">rstl.repo releases</a>.</p>
+<h1>rstl.repo</h1>
+<p>Package repository for <a href="https://github.com/arozoid/rstl.sway/">rstl.sway</a>. Package files are hosted on <a href="$release_url">GitHub Releases</a>.</p>
+
+<h2>Arch Linux</h2>
+<p>Add to <code>/etc/pacman.conf</code>:</p>
+<pre>[rstl-repo]
+SigLevel = Optional TrustAll
+Server = $download_base</pre>
+
+<h2>Fedora</h2>
+<p>Save as <code>/etc/yum.repos.d/rstl.repo</code>:</p>
+<pre>[rstl-repo]
+name=rstl.repo
+baseurl=https://arozoid.github.io/rstl.repo/fedora/
+enabled=1
+gpgcheck=0</pre>
+<p>Metadata is on Pages; package downloads point to <a href="$release_url">GitHub Releases</a>.</p>
+
+<h2>Void Linux</h2>
+<p>Add to <code>/etc/xbps.d/0-rstl.conf</code>:</p>
+<pre>repository=$download_base</pre>
+<p>Accept the repository signing key on first sync.</p>
+
+<p><a href="$release_url">Browse packages / downloads</a></p>
 </body>
 </html>
 EOF
-}
 
-write_redirect "$site/index.html"      "rstl.repo"
-write_redirect "$site/arch/index.html" "Arch packages"
-write_redirect "$site/fedora/index.html" "Fedora packages"
-write_redirect "$site/void/index.html" "Void packages"
-write_redirect "$site/404.html"        "rstl.repo"
+cat > 404.html <<EOF
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Not found - rstl.repo</title></head>
+<body>
+<h1>Not found</h1>
+<p>Package downloads are on <a href="$release_url">GitHub Releases</a>.</p>
+<p><a href="./index.html">Home</a></p>
+</body>
+</html>
+EOF
 
-echo "generated redirects to $target"
+echo "generated site"

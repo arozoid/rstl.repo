@@ -22,16 +22,24 @@ void/
 └── README.md            # this file
 ```
 
-## Installing from a release
+## Using the hosted repo
 
-Download the `.xbps` file you want from the [latest release](https://github.com/arozoid/rstl.repo/releases/latest), then install it directly:
+Add the repository to `/etc/xbps.d/0-rstl.conf`:
 
-```bash
-sudo xbps-install -y ./<package>-<version>_1.x86_64.xbps
+```ini
+repository=https://github.com/arozoid/rstl.repo/releases/latest/download
 ```
 
-The GitHub Pages site redirects to the releases page; it no longer hosts an
-XBPS repository. Older snapshots remain available from the previous releases.
+Then sync and install:
+
+```bash
+sudo xbps-install -S
+sudo xbps-install -S <package>
+```
+
+Package files and xbps repository metadata are hosted on GitHub Releases.
+Accept the repository signing key on first sync. Older snapshots remain
+available from previous releases.
 
 Using a local checkout instead:
 

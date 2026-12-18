@@ -51,13 +51,21 @@ Packages auto-track their upstream: repos with releases use the latest release t
 
 ## usage
 
-download the `.pkg.tar.zst` file you want from the [latest release](https://github.com/arozoid/rstl.repo/releases/latest), then install it directly:
+add to `/etc/pacman.conf`:
 
-```bash
-sudo pacman -U ./<package>-<version>-1-x86_64.pkg.tar.zst
+```ini
+[rstl-repo]
+SigLevel = Optional TrustAll
+Server = https://github.com/arozoid/rstl.repo/releases/latest/download
 ```
 
-the GitHub Pages site redirects to the releases page; it no longer hosts a pacman repository. older snapshots remain available from the previous releases.
+then:
+
+```bash
+sudo pacman -Sy
+```
+
+package files and the pacman database are hosted on GitHub Releases.
 
 ## adding a new package
 

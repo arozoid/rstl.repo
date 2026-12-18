@@ -18,14 +18,16 @@ fedora/
 └── README.md                        # This file
 ```
 
-CI publishes each built RPM as an asset on the [latest release](https://github.com/arozoid/rstl.repo/releases/latest). The GitHub Pages site redirects there; it no longer hosts a DNF repository. Older snapshots remain available from the previous releases.
+CI publishes each built RPM as an asset on the [latest release](https://github.com/arozoid/rstl.repo/releases/latest). GitHub Pages hosts dnf metadata; package download URLs in that metadata point at GitHub Releases.
 
-## Installing from a release
+## Using the hosted repo
 
-Download the `.rpm` file you want, then install it directly:
-
-```bash
-sudo dnf install ./<package>-<version>-1.x86_64.rpm
+```ini
+[rstl-repo]
+name=rstl.repo
+baseurl=https://arozoid.github.io/rstl.repo/fedora/
+enabled=1
+gpgcheck=0
 ```
 
 A local checkout can still build and use the `x86_64/` repository layout above with `baseurl=file:///home/youruser/rstl.repo/fedora/x86_64/`.

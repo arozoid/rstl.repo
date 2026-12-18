@@ -435,25 +435,220 @@ jobs:
           echo "published $tag"
 
   # -------------------------------------------------------------------------
-  # pages — the site is only a redirect to GitHub Releases. Releases carry
-  # every package for Arch/Fedora/Void; hosting those binaries on Pages
-  # exceeded the 1 GB artifact limit, so no package files are collected here.
+  # arch-repo — build a pacman database from the latest release packages.
+  # The DB files are uploaded as release assets so the Arch repo can be used
+  # directly from GitHub Releases (package downloads come from Releases too).
   # -------------------------------------------------------------------------
-  pages:
+  arch-repo:
     needs: publish-release
     runs-on: ubuntu-latest
+    container:
+      image: archlinux:base-devel
+      options: --user root
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE_TAG: ${{ needs.publish-release.outputs.tag }}
+    steps:
+      - name: Install deps
+        run: pacman -Syu --noconfirm pacman-contrib github-cli
+
+      - uses: actions/checkout@v7
+
+      - name: Download latest release packages
+        shell: bash
+        run: >-
+          bash .github/scripts/download-releases.sh
+          /tmp/releases 1 '*.pkg.tar.*'
+
+      - name: Build pacman repo database
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/repo/arch
+          find /tmp/releases -type f -name '*.pkg.tar.*' ! -name '*.sig' \
+            -exec cp -t /tmp/repo/arch {} +
+          cd /tmp/repo/arch
+          repo-add -n -R rstl-repo.db.tar.gz *.pkg.tar.*
+          ln -sf rstl-repo.db.tar.gz rstl-repo.db
+          ln -sf rstl-repo.files.tar.gz rstl-repo.files
+          rm -f *.pkg.tar.*
+          ls -la
+
+      - name: Upload repo DB as release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release upload "$RELEASE_TAG" /tmp/repo/arch/* --clobber
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: arch-repo
+          path: /tmp/repo/arch
+          retention-days: 1
+
+  # -------------------------------------------------------------------------
+  # fedora-repo — rebuild dnf repodata from the latest release RPMs.
+  # Metadata is published to Pages; package locations point at GitHub Releases.
+  # -------------------------------------------------------------------------
+  fedora-repo:
+    needs: publish-release
+    runs-on: ubuntu-latest
+    container: fedora:latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE_TAG: ${{ needs.publish-release.outputs.tag }}
+    steps:
+      - name: Install tools
+        run: dnf -y install git createrepo_c python3 gh
+
+      - uses: actions/checkout@v7
+
+      - name: Download latest release RPMs
+        shell: bash
+        run: >-
+          bash .github/scripts/download-releases.sh
+          /tmp/releases 1 '*.rpm'
+
+      - name: Build Fedora repo metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/repo/fedora
+          find /tmp/releases -type f -name '*.rpm' -exec cp -t /tmp/repo/fedora {} +
+          createrepo_c /tmp/repo/fedora
+          python3 .github/scripts/rewrite-rpm-repodata.py \
+            /tmp/repo/fedora/repodata \
+            "https://github.com/${GH_REPO}/releases/latest/download"
+          printf '%s\n' \
+            '[rstl-repo]' \
+            'name=rstl.repo' \
+            'baseurl=https://arozoid.github.io/rstl.repo/fedora/' \
+            'enabled=1' \
+            'gpgcheck=0' > /tmp/repo/fedora/rstl.repo
+          rm -f /tmp/repo/fedora/*.rpm
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: fedora-repo
+          path: /tmp/repo/fedora
+          retention-days: 1
+
+  # -------------------------------------------------------------------------
+  # void-repo — rebuild xbps repodata from the latest release packages.
+  # Metadata is published to Pages; package binaries stay on GitHub Releases.
+  # -------------------------------------------------------------------------
+  void-repo:
+    needs: publish-release
+    runs-on: ubuntu-latest
+    container: ghcr.io/void-linux/void-glibc-full:latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE_TAG: ${{ needs.publish-release.outputs.tag }}
+    steps:
+      - name: Install tools
+        shell: sh
+        run: xbps-install -Sy bash git curl zstd tar xbps github-cli
+
+      - uses: actions/checkout@v7
+
+      - name: Download latest release XBPS packages
+        shell: bash
+        run: >-
+          bash .github/scripts/download-releases.sh
+          /tmp/releases 1 '*.xbps'
+
+      - name: Build Void repo metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/repo/void
+          find /tmp/releases -type f -name '*.xbps' -exec cp -t /tmp/repo/void {} +
+          xbps-rindex -a /tmp/repo/void/*.xbps
+          xbps-rindex -s \
+            --privkey void/keys/rstl-repo.pem \
+            --signedby "rstl.repo <rstl@arozoid.github.io>" \
+            /tmp/repo/void
+          xbps-rindex -S --privkey void/keys/rstl-repo.pem /tmp/repo/void/*.xbps
+          rm -f /tmp/repo/void/*.xbps
+
+      - name: Upload repo metadata as release asset
+        shell: bash
+        run: |
+          set -euo pipefail
+          # xbps-rindex produces arch-specific repodata (e.g. x86_64-repodata).
+          find /tmp/repo/void -maxdepth 1 -type f ! -name '*.xbps' -exec gh release upload "$RELEASE_TAG" {} --clobber +
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: void-repo
+          path: /tmp/repo/void
+          retention-days: 1
+
+  # -------------------------------------------------------------------------
+  # assemble — combine per-distro metadata + a plain HTML site into one Pages
+  # artifact. Package binaries are NOT included (they live on GitHub Releases).
+  # -------------------------------------------------------------------------
+  assemble:
+    needs: [publish-release, arch-repo, fedora-repo, void-repo]
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ needs.publish-release.outputs.tag }}
+      GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v7
 
-      - name: Generate redirects
-        run: bash .github/scripts/gen-site.sh "$PWD/site" "$GITHUB_REPOSITORY"
-
-      - uses: actions/upload-pages-artifact@v5
+      - name: Download arch repo
+        uses: actions/download-artifact@v5
         with:
-          path: site
+          name: arch-repo
+          path: /tmp/repo/arch
+
+      - name: Download fedora repo
+        uses: actions/download-artifact@v5
+        with:
+          name: fedora-repo
+          path: /tmp/repo/fedora
+
+      - name: Download void repo
+        uses: actions/download-artifact@v5
+        with:
+          name: void-repo
+          path: /tmp/repo/void
+
+      - name: Add compatibility symlinks at site root
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          cd /tmp/repo
+          db=(arch/rstl-repo.db*)
+          files=(arch/rstl-repo.files*)
+          if [ "${#db[@]}" -eq 0 ] || [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::arch repo database missing; cannot publish root compatibility links" >&2
+            ls -la arch >&2 || true
+            exit 1
+          fi
+          # copy, not symlink: Pages artifact tar can race/break on symlinks
+          cp -f arch/rstl-repo.db.tar.gz .
+          cp -f arch/rstl-repo.files.tar.gz .
+          ln -sf rstl-repo.db.tar.gz rstl-repo.db
+          ln -sf rstl-repo.files.tar.gz rstl-repo.files
+          ls -la
+
+      - name: Generate site
+        run: >-
+          bash .github/scripts/gen-site.sh /tmp/repo
+          "$GITHUB_REPOSITORY" "$RELEASE_TAG"
+
+      - name: Upload site artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: /tmp/repo
 
   deploy:
-    needs: pages
+    needs: assemble
     runs-on: ubuntu-latest
     environment:
       name: github-pages

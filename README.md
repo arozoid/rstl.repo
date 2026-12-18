@@ -112,23 +112,43 @@ more details are available in [`pkgbuilds/linux-cachyos-frugal/README.md`](pkgbu
 
 ## usage - arch linux (pacman)
 
-download the `.pkg.tar.zst` file you want from the [latest release](https://github.com/arozoid/rstl.repo/releases/latest), then install it directly:
+add the following to `/etc/pacman.conf`:
 
-```bash
-sudo pacman -U ./<package>-<version>-1-x86_64.pkg.tar.zst
+```ini
+[rstl-repo]
+SigLevel = Optional TrustAll
+Server = https://github.com/arozoid/rstl.repo/releases/latest/download
 ```
 
-the GitHub Pages site now redirects to the releases page; it no longer hosts a pacman repository. older snapshots remain available from the previous releases.
+then sync and install:
+
+```bash
+sudo pacman -Sy
+sudo pacman -S <package>
+```
+
+package files and the pacman database are hosted on the [latest GitHub Release](https://github.com/arozoid/rstl.repo/releases/latest). older snapshots remain available from previous releases.
 
 ## usage - fedora (dnf)
 
-download the `.rpm` file you want from the [latest release](https://github.com/arozoid/rstl.repo/releases/latest), then install it directly:
+add the repository as `/etc/yum.repos.d/rstl.repo`:
 
-```bash
-sudo dnf install ./<package>-<version>-1.x86_64.rpm
+```ini
+[rstl-repo]
+name=rstl.repo
+baseurl=https://arozoid.github.io/rstl.repo/fedora/
+enabled=1
+gpgcheck=0
 ```
 
-the GitHub Pages site now redirects to the releases page; it no longer hosts a dnf repository. older snapshots remain available from the previous releases.
+then:
+
+```bash
+sudo dnf makecache
+sudo dnf install <package>
+```
+
+dnf metadata is hosted on GitHub Pages; package downloads point to the [latest GitHub Release](https://github.com/arozoid/rstl.repo/releases/latest). older snapshots remain available from previous releases.
 
 ### building RPMs
 
@@ -149,13 +169,20 @@ this requires `rpmbuild`, available through the `rpm-build` package.
 
 ## usage - void linux (xbps)
 
-download the `.xbps` file you want from the [latest release](https://github.com/arozoid/rstl.repo/releases/latest), then install it directly:
+add the repository to `/etc/xbps.d/0-rstl.conf`:
 
-```bash
-sudo xbps-install -y ./<package>-<version>_1.x86_64.xbps
+```ini
+repository=https://github.com/arozoid/rstl.repo/releases/latest/download
 ```
 
-the GitHub Pages site now redirects to the releases page; it no longer hosts an xbps repository. older snapshots remain available from the previous releases.
+then sync and install:
+
+```bash
+sudo xbps-install -S
+sudo xbps-install -S <package>
+```
+
+package files and xbps repository metadata are hosted on the [latest GitHub Release](https://github.com/arozoid/rstl.repo/releases/latest). you'll need to accept the repository signing key on first sync. older snapshots remain available from previous releases.
 
 ## adding a new package
 
