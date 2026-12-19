@@ -88,6 +88,8 @@ def sha256_file(path):
 
 repomd_path = os.path.join(repodata, 'repomd.xml')
 if os.path.exists(repomd_path):
+    ET.register_namespace('', 'http://linux.duke.edu/metadata/repo')
+    ET.register_namespace('rpm', 'http://linux.duke.edu/metadata/rpm')
     rtree = ET.parse(repomd_path)
     rroot = rtree.getroot()
     ns_repo = {'r': 'http://linux.duke.edu/metadata/repo'}
