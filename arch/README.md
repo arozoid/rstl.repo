@@ -16,6 +16,7 @@ custom pacman repository for the [rstl.sway](https://github.com/arozoid/rstl.swa
 - `python-clickgen`: X11 & Windows cursor building API (build dep of `xcursor-pro-dark`)
 - `python-yewtube-search-python`: Search for YouTube videos/channels/playlists without the Data API (runtime dep of `yewtube`)
 
+- `auto-cpufreq`: Automatic CPU speed & power optimizer for Linux
 - `bluetuith`: TUI-based bluetooth connection manager
 - `clipse`: Configurable TUI clipboard manager for Unix
 - `disktui`: TUI for disk management and partitioning

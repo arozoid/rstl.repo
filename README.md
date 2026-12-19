@@ -39,6 +39,7 @@ the number of releases to retain can be changed through `RELEASES_TO_KEEP` at th
 | `dssd` | dead simple freedesktop secretservice implementation |
 | `xdg-desktop-portal-termfilechooser` | terminal file chooser portal backend |
 | `yambar` | modular status panel, built without `-Werror` |
+| `auto-cpufreq` | automatic CPU speed & power optimizer for Linux |
 | `awww` | animated wallpaper daemon for wayland, with runtime controls |
 | `ttf-jetbrains-mono-nerd-min` | jetbrains mono nerd font, regular weight only; replaces `ttf-jetbrains-mono-nerd` |
 | `papirus-icon-theme-dark-only` | papirus dark icon theme without the other variants; replaces `papirus-icon-theme` |

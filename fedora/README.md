@@ -58,6 +58,7 @@ To regenerate repodata from existing RPMs without rebuilding:
 
 ## Packages
 
+- `auto-cpufreq`: Automatic CPU speed & power optimizer for Linux
 - `adwaita-icon-theme-dark`: GNOME standard icons (dark-capable Adwaita), bundled without the `adwaita-cursors` dependency
 - `bluetuith`: TUI-based bluetooth connection manager
 - `cadcraft`: Computer-aided design and drafting; an open-source, clean-room reimplementation of Autodesk AutoCAD, rebuilt in pure Rust
