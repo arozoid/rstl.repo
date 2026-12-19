@@ -501,7 +501,7 @@ jobs:
       RELEASE_TAG: ${{ needs.publish-release.outputs.tag }}
     steps:
       - name: Install tools
-        run: dnf -y install git createrepo_c python3 gh
+        run: dnf -y install git createrepo_c python3 gh zstd
 
       - uses: actions/checkout@v7
 
