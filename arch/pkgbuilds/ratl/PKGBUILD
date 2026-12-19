@@ -7,7 +7,7 @@ arch=(x86_64)
 url="https://github.com/arozoid/ratl"
 license=(MIT)
 depends=(glibc gcc-libs)
-makedepends=(rustup)
+makedepends=(rust)
 options=(!lto)
 # auto: release
 source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
@@ -15,8 +15,7 @@ sha256sums=('SKIP')
 
 build() {
   cd "$pkgname-$pkgver"
-  rustup toolchain install nightly --profile minimal --no-self-update
-  cargo +nightly build --release --locked
+  cargo build --release --locked
 }
 
 package() {

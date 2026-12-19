@@ -8,6 +8,7 @@ url="https://github.com/storytold/soundcraft"
 license=(Apache-2.0 MIT)
 depends=(dbus glibc libgcc libglvnd libx11 libxcb libxcursor libxi libxkbcommon libxkbcommon-x11 vulkan-icd-loader wayland fuse2)
 options=(!strip)
+makedepends=(python)
 # auto: release
 source=("$pkgname-$pkgver.AppImage::$url/releases/download/v$pkgver/$pkgname-$pkgver-linux-x86_64.AppImage"
         "LICENSE-APACHE::https://raw.githubusercontent.com/storytold/$pkgname/v$pkgver/LICENSE-APACHE"
@@ -20,9 +21,43 @@ package() {
 
   "./$pkgname-$pkgver.AppImage" --appimage-extract usr/share >/dev/null 2>&1 || true
   if [ -d squashfs-root/usr/share ]; then
-    if [ -d squashfs-root/usr/share/applications ]; then
-      install -dm755 "$pkgdir/usr/share/applications"
-      install -m644 squashfs-root/usr/share/applications/*.desktop "$pkgdir/usr/share/applications/" 2>/dev/null || true
+    install -dm755 "$pkgdir/usr/share/applications"
+    shopt -s nullglob
+    desktops=(squashfs-root/usr/share/applications/*.desktop)
+    for desktop in "${desktops[@]}"; do
+      target="$pkgdir/usr/share/applications/$(basename "$desktop")"
+      install -m644 "$desktop" "$target"
+      # AppImage launchers commonly name AppRun; the packaged app runs directly.
+      sed -i "s|^Exec=.*|Exec=/usr/bin/$pkgname|" "$target"
+    done
+    shopt -u nullglob
+    if [ ! -e "$pkgdir/usr/share/applications/$pkgname.desktop" ] && [ ! -e "$pkgdir/usr/share/applications/$(basename "${desktops[0]:-unused.desktop}")" ]; then
+      python3 - "$pkgname" "$pkgdesc" "$pkgdir/usr/share/applications/$pkgname.desktop" squashfs-root/usr/share/metainfo squashfs-root/usr/share/icons <<'PYDESKTOP'
+import glob, os, sys, xml.etree.ElementTree as ET
+pkg, desc, output, metainfo, icons = sys.argv[1:]
+name, summary, icon = pkg, desc, pkg
+for path in glob.glob(os.path.join(metainfo, '*.metainfo.xml')) + glob.glob(os.path.join(metainfo, '*.appdata.xml')):
+    try:
+        root = ET.parse(path).getroot()
+        def value(tag):
+            e = root.find('.//{' + root.tag.split('}')[0][1:] + '}' + tag) if '}' in root.tag else root.find('.//' + tag)
+            return (e.text or '').strip() if e is not None else ''
+        name = value('name') or name
+        summary = value('summary') or summary
+        icon = value('icon') or icon
+        break
+    except (ET.ParseError, OSError):
+        continue
+# Prefer an icon already shipped by the AppImage when metadata uses a filename.
+for path in glob.glob(os.path.join(icons, '**', icon + '.*'), recursive=True):
+    icon = os.path.splitext(os.path.basename(path))[0]
+    break
+with open(output, 'w') as f:
+    f.write('[Desktop Entry]\nType=Application\n')
+    f.write('Name=' + name.replace('\n', ' ') + '\n')
+    f.write('Comment=' + summary.replace('\n', ' ') + '\n')
+    f.write('Exec=/usr/bin/' + pkg + '\nIcon=' + icon + '\nTerminal=false\nCategories=Graphics;\n')
+PYDESKTOP
     fi
     if [ -d squashfs-root/usr/share/icons ]; then
       install -dm755 "$pkgdir/usr/share"

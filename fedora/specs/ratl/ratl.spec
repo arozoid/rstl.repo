@@ -8,7 +8,7 @@ Source0:        v0.5.0.tar.gz
 
 BuildArch:      x86_64
 
-BuildRequires:  rustup
+BuildRequires:  cargo rust
 
 Requires:       glibc libstdc++
 
@@ -22,8 +22,7 @@ graphical toolkit.
 %setup -q
 
 %build
-rustup toolchain install nightly --profile minimal --no-self-update
-cargo +nightly build --release --locked
+cargo build --release --locked
 
 %install
 install -Dm755 target/release/ratl %{buildroot}%{_bindir}/ratl
