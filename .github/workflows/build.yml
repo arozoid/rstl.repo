@@ -518,6 +518,10 @@ jobs:
           mkdir -p /tmp/repo/fedora
           find /tmp/releases -type f -name '*.rpm' -exec cp -t /tmp/repo/fedora {} +
           createrepo_c /tmp/repo/fedora
+          # createrepo_c may leave .repodata temp dir in some environments
+          if [ ! -d /tmp/repo/fedora/repodata ] && [ -d /tmp/repo/fedora/.repodata ]; then
+            mv /tmp/repo/fedora/.repodata /tmp/repo/fedora/repodata
+          fi
           python3 .github/scripts/rewrite-rpm-repodata.py \
             /tmp/repo/fedora/repodata \
             "https://github.com/${GH_REPO}/releases/latest/download"
@@ -573,13 +577,17 @@ jobs:
             /tmp/repo/void
           xbps-rindex -S --privkey void/keys/rstl-repo.pem /tmp/repo/void/*.xbps
           rm -f /tmp/repo/void/*.xbps
+          ls -la /tmp/repo/void
 
       - name: Upload repo metadata as release asset
         shell: bash
         run: |
           set -euo pipefail
           # xbps-rindex produces arch-specific repodata (e.g. x86_64-repodata).
-          find /tmp/repo/void -maxdepth 1 -type f ! -name '*.xbps' -exec gh release upload "$RELEASE_TAG" {} --clobber +
+          for f in /tmp/repo/void/*; do
+            [ -f "$f" ] || continue
+            gh release upload "$RELEASE_TAG" "$f" --clobber
+          done
 
       - uses: actions/upload-artifact@v5
         with:
