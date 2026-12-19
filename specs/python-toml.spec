@@ -1,6 +1,6 @@
 # python-toml — Fedora no longer packages the `toml` module, but
-# python-clickgen does `import toml` at runtime. Built natively by the rpm
-# job in CI (pure python, no arch counterpart needed — Arch ships python-toml).
+# python-clickgen does `import toml` at runtime. Built once by shard 0 in CI
+# (pure python, no arch counterpart needed — Arch ships python-toml).
 Name:           python-toml
 Version:        0.10.2
 Release:        1%{?dist}
@@ -9,11 +9,15 @@ License:        MIT
 URL:            https://github.com/uiri/toml
 Source0:        https://github.com/uiri/toml/archive/refs/tags/%{version}.tar.gz
 BuildArch:      noarch
-BuildRequires:  python3-devel
-BuildRequires:  python3-build
-BuildRequires:  python3-installer
-BuildRequires:  python3-wheel
-BuildRequires:  python3-setuptools
+
+%global __os_install_post %{nil}
+%global debug_package %{nil}
+
+BuildRequires:  coreutils
+BuildRequires:  python-build
+BuildRequires:  python-installer
+BuildRequires:  python-setuptools
+BuildRequires:  python-wheel
 
 %description
 Toml (Tomas's Obvious Minimal Language) is a format for storing configuration
@@ -21,14 +25,17 @@ data. It aims to be an easy to read, very minimal format which maps unambiguousl
 to a hash and is universally usable as a serialization format.
 
 %prep
-%autosetup -n toml-%{version}
+%setup -q -n toml-%{version}
 
 %build
-%{__python3} -m build --wheel --no-isolation
+python3 -m build --wheel --no-isolation
 
 %install
-%{__python3} -m installer -d %{buildroot} dist/*.whl
+python3 -m installer --destdir=%{buildroot} dist/*.whl
+mkdir -p %{buildroot}/usr/share/licenses/%{name}
+install -m 0644 LICENSE %{buildroot}/usr/share/licenses/%{name}/LICENSE
 
 %files
-%{python3_sitelib}/toml/
-%{python3_sitelib}/toml-*.dist-info/
+/usr/lib/python3*/site-packages/toml/
+/usr/lib/python3*/site-packages/toml-*.dist-info/
+/usr/share/licenses/%{name}/LICENSE

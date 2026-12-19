@@ -52,7 +52,8 @@ jobs:
 
   # -------------------------------------------------------------------------
   # build — 16 fixed worker slots; each slot builds the packages assigned to it
-  # (topo order, deps handled via gh artifact fetch when on another slot).
+  # (topo order, deps handled via gh artifact fetch when on another slot) and
+  # converts them to RPM/XBPS right there so the conversion work is parallel.
   # -------------------------------------------------------------------------
   build:
     needs: enumerate
@@ -73,9 +74,19 @@ jobs:
       GOCACHE: ${{ github.workspace }}/.gocache
     steps:
       - name: Install deps
-        run: pacman -Syu --noconfirm pacman-contrib git jq github-cli rustup meson scdoc tllist xorgproto fcft libpulse systemd-libs libxcb libyaml pipewire pixman wayland wayland-protocols xcb-util xcb-util-cursor xcb-util-wm alsa-lib libinih polkit xdg-desktop-portal base-devel gtk-update-icon-cache clang cmake libva nasm fuse2
+        run: pacman -Syu --noconfirm pacman-contrib git jq github-cli rustup meson scdoc tllist xorgproto fcft libpulse systemd-libs libxcb libyaml pipewire pixman wayland wayland-protocols xcb-util xcb-util-cursor xcb-util-wm alsa-lib libinih polkit xdg-desktop-portal base-devel gtk-update-icon-cache clang cmake libva nasm fuse2 rpm-tools file python python-build python-installer python-setuptools python-wheel curl
 
       - uses: actions/checkout@v7
+
+      - name: Install Void conversion tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/xbps.tar.xz \
+            https://repo-default.voidlinux.org/static/xbps-static-latest.x86_64-musl.tar.xz
+          mkdir -p /tmp/xbps-tools
+          tar -xf /tmp/xbps.tar.xz -C /tmp/xbps-tools
+          echo "/tmp/xbps-tools/usr/bin" >> "$GITHUB_PATH"
 
       - name: Cache cargo toolchains/deps
         uses: actions/cache@v4
@@ -214,22 +225,58 @@ jobs:
           fi
           echo "count=${#packages[@]}" >> "$GITHUB_OUTPUT"
 
+      - name: Convert built packages (RPM/XBPS)
+        if: ${{ steps.pkgbuild.outputs.count != '0' || matrix.shard == '0' }}
+        shell: bash
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          set -euo pipefail
+          mkdir -p out-rpm out-xbps
+          export PATH="/tmp/xbps-tools/usr/bin:$PATH"
+
+          mapfile -t pkgs < <(find out -type f -name '*.pkg.tar.*' ! -name '*.sig' | sort)
+          if [ ${#pkgs[@]} -gt 0 ]; then
+            : > "out-xbps/names-$SHARD"
+            for p in "${pkgs[@]}"; do
+              bash .github/scripts/pkg2rpm.sh "$p" out-rpm
+              bash .github/scripts/pkg2xbps.sh "$p" out-xbps "out-xbps/names-$SHARD"
+            done
+          fi
+
+          # python-toml has no Arch counterpart; build it once so python-clickgen
+          # can resolve it in the Fedora repo.
+          if [ "$SHARD" = "0" ]; then
+            mkdir -p /tmp/toml-build/SOURCES
+            curl -fsSL -o /tmp/toml-build/SOURCES/0.10.2.tar.gz \
+              https://github.com/uiri/toml/archive/refs/tags/0.10.2.tar.gz
+            rpmbuild -bb specs/python-toml.spec \
+              --define "_topdir /tmp/toml-build" \
+              --define '__os_install_post %{nil}' \
+              --define 'debug_package %{nil}'
+            cp /tmp/toml-build/RPMS/noarch/*.rpm out-rpm/
+          fi
+
       - name: Upload slot artifacts
-        if: ${{ steps.pkgbuild.outputs.count != '0' }}
+        if: ${{ always() && (steps.pkgbuild.outputs.count != '0' || matrix.shard == '0') }}
         uses: actions/upload-artifact@v5
         with:
           name: shard-${{ matrix.shard }}
-          path: out/**/*.pkg.tar.*
+          path: |
+            out/**/*.pkg.tar.*
+            out-rpm/*.rpm
+            out-xbps/*.xbps
+            out-xbps/names-*
           retention-days: 1
+          if-no-files-found: ignore
 
   # -------------------------------------------------------------------------
-  # rpm — mirror the finished Arch packages as Fedora RPMs (pkg2rpm.sh reads
-  # metadata from the built .pkg.tar.*) and build python-toml (not packaged by
-  # Fedora anymore). Runs in parallel with void; publish-release waits for both
-  # and uploads their packages as release assets.
+  # validate-rpm / validate-void — lightweight checks on the converted packages.
+  # Conversion now happens inside each build shard; these jobs only rebuild
+  # metadata and dry-run dependency resolution before anything is published.
   # -------------------------------------------------------------------------
-  rpm:
-    needs: [enumerate, build]
+  validate-rpm:
+    needs: build
     runs-on: ubuntu-latest
     container: fedora:latest
     steps:
@@ -237,42 +284,25 @@ jobs:
 
       - name: Install tools
         run: >-
-          dnf -y install rpm-build zstd libarchive createrepo_c
-          python3-devel python3-build python3-installer python3-wheel
-          python3-setuptools
+          dnf -y install createrepo_c zstd libarchive
 
-      - name: Collect packages
+      - name: Collect converted RPMs
         uses: actions/download-artifact@v5
         with:
           pattern: shard-*
-          path: /tmp/arch
+          path: /tmp/shards
           merge-multiple: true
 
-      - name: Flatten packages
+      - name: Flatten RPMs
+        shell: bash
         run: |
           set -euo pipefail
-          mkdir -p /tmp/flat /tmp/rpms
-          find /tmp/arch -mindepth 1 -type f -name '*.pkg.tar.*' -exec mv -t /tmp/flat {} +
-          echo "collected: $(ls -1 /tmp/flat | wc -l) packages"
-
-      - name: Build python-toml
-        run: |
-          set -euo pipefail
-          mkdir -p /tmp/toml-build/SOURCES
-          # Download Source0 so rpmbuild can extract it
-          curl -fsSL -o /tmp/toml-build/SOURCES/0.10.2.tar.gz \
-            https://github.com/uiri/toml/archive/refs/tags/0.10.2.tar.gz
-          rpmbuild -bb specs/python-toml.spec --define "_topdir /tmp/toml-build"
-          cp /tmp/toml-build/RPMS/noarch/*.rpm /tmp/rpms/
-
-      - name: Convert packages to RPM
-        run: |
-          set -euo pipefail
-          for p in /tmp/flat/*.pkg.tar.*; do
-            bash .github/scripts/pkg2rpm.sh "$p" /tmp/rpms
-          done
+          mkdir -p /tmp/rpms
+          find /tmp/shards -mindepth 1 -type f -name '*.rpm' -exec cp -t /tmp/rpms {} +
+          echo "collected: $(find /tmp/rpms -type f | wc -l) RPMs"
 
       - name: Create repo metadata
+        shell: bash
         run: |
           set -euo pipefail
           createrepo_c /tmp/rpms
@@ -307,19 +337,8 @@ jobs:
           # problems and also exit nonzero but without a transaction summary.
           printf '%s\n' "$out" | grep -Eq 'Transaction Summary|Nothing to do\.|Installing:|Upgrading:|Replacing:'
 
-      - uses: actions/upload-artifact@v5
-        with:
-          name: rpm-packages
-          path: /tmp/rpms
-          retention-days: 1
-
-  # -------------------------------------------------------------------------
-  # void — mirror the finished Arch packages as Void XBPS packages and register
-  # them with xbps-rindex. Runs in parallel with rpm; publish-release waits for
-  # both and uploads their packages as release assets.
-  # -------------------------------------------------------------------------
-  void:
-    needs: [enumerate, build]
+  validate-void:
+    needs: build
     runs-on: ubuntu-latest
     container: ghcr.io/void-linux/void-glibc-full:latest
     steps:
@@ -329,29 +348,26 @@ jobs:
 
       - uses: actions/checkout@v7
 
-      - name: Collect packages
+      - name: Collect converted XBPS packages
         uses: actions/download-artifact@v5
         with:
           pattern: shard-*
-          path: /tmp/arch
+          path: /tmp/shards
           merge-multiple: true
 
-      - name: Flatten packages
+      - name: Flatten XBPS packages
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p /tmp/flat /tmp/xbps
-          find /tmp/arch -mindepth 1 -type f -name '*.pkg.tar.*' -exec mv -t /tmp/flat {} +
-          echo "collected: $(ls -1 /tmp/flat | wc -l) packages"
-
-      - name: Convert packages to XBPS
-        shell: bash
-        run: |
-          set -euo pipefail
+          mkdir -p /tmp/xbps
+          find /tmp/shards -mindepth 1 -type f -name '*.xbps' -exec cp -t /tmp/xbps {} +
           : > /tmp/xbps-names
-          for p in /tmp/flat/*.pkg.tar.*; do
-            bash .github/scripts/pkg2xbps.sh "$p" /tmp/xbps /tmp/xbps-names
+          for f in /tmp/shards/names-*; do
+            [ -f "$f" ] || continue
+            cat "$f" >> /tmp/xbps-names
           done
+          sort -u -o /tmp/xbps-names /tmp/xbps-names
+          echo "collected: $(find /tmp/xbps -type f | wc -l) XBPS packages"
 
       - name: Create repo metadata and sign
         shell: bash
@@ -370,17 +386,11 @@ jobs:
         run: |
           set -euo pipefail
           # Dry-run resolves the full dependency graph against the official
-          # Void repositories plus the freshly built local one. A bad mapped
-          # dependency or an unreadable package fails here. The printf answers
-          # the repository key-import prompt when the signed local repo is read;
-          # `yes` would trigger SIGPIPE under pipefail once xbps-install exits.
-          printf 'y\n' | xbps-install -S -n -y -R /tmp/xbps $(cat /tmp/xbps-names)
-
-      - uses: actions/upload-artifact@v5
-        with:
-          name: void-packages
-          path: /tmp/xbps
-          retention-days: 1
+          # Void repositories plus the freshly built local one. The printf
+          # answers the repository key-import prompt; `yes` would trigger
+          # SIGPIPE under pipefail once xbps-install exits.
+          mapfile -t names < <(cat /tmp/xbps-names)
+          printf 'y\n' | xbps-install -S -n -y -R /tmp/xbps "${names[@]}"
 
   # -------------------------------------------------------------------------
   # publish-release — bundle every package built by this run into one GitHub
@@ -388,39 +398,27 @@ jobs:
   # snapshots; the Pages repo is rebuilt from it below.
   # -------------------------------------------------------------------------
   publish-release:
-    needs: [build, rpm, void]
+    needs: [build, validate-rpm, validate-void]
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.release.outputs.tag }}
     steps:
-      - name: Collect Arch packages
+      - name: Collect built packages
         uses: actions/download-artifact@v5
         with:
           pattern: shard-*
-          path: /tmp/assets/arch
+          path: /tmp/assets/shards
           merge-multiple: true
-
-      - name: Collect Fedora RPMs
-        uses: actions/download-artifact@v5
-        with:
-          name: rpm-packages
-          path: /tmp/assets/fedora
-
-      - name: Collect Void XBPS packages
-        uses: actions/download-artifact@v5
-        with:
-          name: void-packages
-          path: /tmp/assets/void
 
       - name: Flatten release assets
         run: |
           set -euo pipefail
           mkdir -p /tmp/assets/release
-          find /tmp/assets/arch -type f -name '*.pkg.tar.*' ! -name '*.sig' \
+          find /tmp/assets/shards -type f -name '*.pkg.tar.*' ! -name '*.sig' \
             -exec cp -n -t /tmp/assets/release {} +
-          find /tmp/assets/fedora -type f -name '*.rpm' \
+          find /tmp/assets/shards -type f -name '*.rpm' \
             -exec cp -n -t /tmp/assets/release {} +
-          find /tmp/assets/void -type f -name '*.xbps' \
+          find /tmp/assets/shards -type f -name '*.xbps' \
             -exec cp -n -t /tmp/assets/release {} +
           count=$(find /tmp/assets/release -type f | wc -l)
           [ "$count" -gt 0 ] || { echo "::error::no packages to release" >&2; exit 1; }
