@@ -235,7 +235,7 @@ jobs:
           mkdir -p out-rpm out-xbps
           export PATH="/tmp/xbps-tools/usr/bin:$PATH"
 
-          mapfile -t pkgs < <(find out -type f -name '*.pkg.tar.*' ! -name '*.sig' | sort)
+          mapfile -t pkgs < <(find out -type f -name '*.pkg.tar.*' ! -name '*.sig' 2>/dev/null | sort)
           if [ ${#pkgs[@]} -gt 0 ]; then
             : > "out-xbps/names-$SHARD"
             for p in "${pkgs[@]}"; do
@@ -250,7 +250,7 @@ jobs:
             mkdir -p /tmp/toml-build/SOURCES
             curl -fsSL -o /tmp/toml-build/SOURCES/0.10.2.tar.gz \
               https://github.com/uiri/toml/archive/refs/tags/0.10.2.tar.gz
-            rpmbuild -bb specs/python-toml.spec \
+            rpmbuild -bb --nodeps specs/python-toml.spec \
               --define "_topdir /tmp/toml-build" \
               --define '__os_install_post %{nil}' \
               --define 'debug_package %{nil}'
