@@ -284,13 +284,28 @@ jobs:
             'gpgcheck=0' > /tmp/rpms/rstl.repo
 
       - name: Smoke test — dnf must resolve every package
-        # noopenh264 in the main Fedora repo provides libopenh264.so.8; the
-        # optional fedora-cisco-openh264 repo is disabled so dnf cannot pick a
-        # stale cisco package that the mirrors no longer carry.
-        run: >-
-          dnf -y --setopt=install_weak_deps=False
-          --disablerepo=fedora-cisco-openh264
-          install /tmp/rpms/*.rpm
+        # Resolve the full dependency graph against Fedora repos without
+        # downloading/installing package payloads (mirrors the Void dry-run).
+        shell: bash
+        run: |
+          set -euo pipefail
+          # noopenh264 in the main Fedora repo provides libopenh264.so.8; the
+          # optional fedora-cisco-openh264 repo is disabled so dnf cannot pick a
+          # stale cisco package that the mirrors no longer carry.
+          set +e
+          out=$(dnf -y --setopt=install_weak_deps=False \
+            --disablerepo=fedora-cisco-openh264 \
+            install --assumeno /tmp/rpms/*.rpm 2>&1)
+          rc=$?
+          set -e
+          printf '%s\n' "$out" | tail -n 60
+          if [ "$rc" -eq 0 ]; then
+            exit 0
+          fi
+          # --assumeno declines the transaction prompt after a successful
+          # resolve (exit 1). Treat that as success; real resolve errors print
+          # problems and also exit nonzero but without a transaction summary.
+          printf '%s\n' "$out" | grep -Eq 'Transaction Summary|Nothing to do\.|Installing:|Upgrading:|Replacing:'
 
       - uses: actions/upload-artifact@v5
         with:
