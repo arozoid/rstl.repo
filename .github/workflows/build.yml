@@ -328,14 +328,15 @@ jobs:
             install --assumeno /tmp/rpms/*.rpm 2>&1)
           rc=$?
           set -e
-          printf '%s\n' "$out" | tail -n 60
-          if [ "$rc" -eq 0 ]; then
+          tail -n 60 <<<"$out" || true
+          # --assumeno declines the transaction prompt after a successful
+          # resolve (dnf5 exits 1/"aborted", sometimes seen as 141 under CI).
+          # Treat that as success; real resolve errors print problems and do
+          # not produce a transaction summary.
+          if grep -Eq 'Transaction Summary|Nothing to do\.|Installing:|Upgrading:|Replacing:' <<<"$out"; then
             exit 0
           fi
-          # --assumeno declines the transaction prompt after a successful
-          # resolve (exit 1). Treat that as success; real resolve errors print
-          # problems and also exit nonzero but without a transaction summary.
-          printf '%s\n' "$out" | grep -Eq 'Transaction Summary|Nothing to do\.|Installing:|Upgrading:|Replacing:'
+          exit "$rc" 
 
   validate-void:
     needs: build
