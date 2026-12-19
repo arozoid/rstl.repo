@@ -1,10 +1,10 @@
 Name:           rstlpk
-Version:        0.1.0
+Version:        0.1.2
 Release:        1%{?dist}
 Summary:        Minimal polkit authentication agent for the rstl.sway rice (no gtk)
 License:        MIT
 URL:            https://github.com/arozoid/rstlpk
-Source0:        v0.1.0.tar.gz
+Source0:        v%{version}.tar.gz
 
 BuildArch:      noarch
 
