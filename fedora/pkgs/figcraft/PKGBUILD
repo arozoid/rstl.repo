@@ -19,6 +19,7 @@ package() {
   cd "$srcdir"
   install -Dm755 "$pkgname-$pkgver.AppImage" "$pkgdir/usr/bin/$pkgname"
 
+  chmod +x "$pkgname-$pkgver.AppImage"
   "./$pkgname-$pkgver.AppImage" --appimage-extract usr/share >/dev/null 2>&1 || true
   if [ -d squashfs-root/usr/share ]; then
     install -dm755 "$pkgdir/usr/share/applications"

@@ -20,6 +20,7 @@ package() {
   install -Dm755 "$pkgname-$pkgver.AppImage" "$pkgdir/usr/bin/$pkgname"
 
   # extract only desktop integration metadata (app is shipped as the AppImage itself)
+  chmod +x "$pkgname-$pkgver.AppImage"
   "./$pkgname-$pkgver.AppImage" --appimage-extract usr/share >/dev/null 2>&1 || true
   if [ -d squashfs-root/usr/share ]; then
     install -dm755 "$pkgdir/usr/share/applications"
