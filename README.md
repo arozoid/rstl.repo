@@ -52,8 +52,9 @@ the number of releases to retain can be changed through `RELEASES_TO_KEEP` at th
 | `bluetui` | tui for managing bluetooth devices |
 | `clipse` | configurable tui clipboard manager for unix |
 | `disktui` | tui for disk management and partitioning |
+| `rparted` | ratl-based terminal partition manager |
 | `latuicon` | tui icon picker for emojis, kaomojis, unicode and nerd fonts |
-| `ratl` | json-driven terminal dialogs rendered with ratatui |
+| `ratl` | declarative .ratml terminal dialogs rendered with ratatui |
 | `linux-cachyos-frugal` | builds and deploys frugal boot artifacts from the latest prebuilt cachyos kernel |
 | `rstl-pick` | compact fuzzy-search picker for terminal applications, including nmtui, wiremix, clipse, bluetuith and latuicon |
 | `xeo` | interpreter for the `.xeo` scripting language (edition 2024) |

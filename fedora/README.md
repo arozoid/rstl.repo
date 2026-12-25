@@ -69,6 +69,8 @@ To regenerate repodata from existing RPMs without rebuilding:
 - `deckcraft`: Presentations and slide shows; an open-source, clean-room reimplementation of Microsoft PowerPoint, rebuilt in pure Rust
 - `designcraft`: Page layout and publishing; an open-source, clean-room reimplementation of Adobe InDesign, rebuilt in pure Rust
 - `disktui`: TUI for disk management and partitioning
+- `rparted`: ratl-based terminal partition manager
+- `ratl`: declarative .ratml terminal dialogs rendered with ratatui
 - `dssd`: Dead simple freedesktop SecretService implementation
 - `effectcraft`: Motion graphics and visual effects; an open-source, clean-room reimplementation of Adobe After Effects, rebuilt in pure Rust
 - `figcraft`: Interface design; an open-source, clean-room reimplementation of Figma, rebuilt in pure Rust
