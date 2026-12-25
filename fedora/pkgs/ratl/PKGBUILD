@@ -2,7 +2,7 @@
 pkgname=ratl
 pkgver=1.1.0
 pkgrel=1
-pkgdesc="Declarative .ratml terminal dialogs rendered with ratatui"
+pkgdesc="declarative .ratml terminal dialogs rendered with ratatui"
 arch=(x86_64)
 url="https://github.com/arozoid/ratl"
 license=(MIT)

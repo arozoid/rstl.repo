@@ -2,7 +2,7 @@
 pkgname=rparted
 pkgver=0.1.1
 pkgrel=1
-pkgdesc="RatL-based terminal partition manager"
+pkgdesc="ratl-based terminal partition manager"
 arch=(x86_64)
 url="https://github.com/arozoid/rparted"
 license=(MIT)
