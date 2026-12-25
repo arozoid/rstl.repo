@@ -1,9 +1,10 @@
 Name:           ratl
 Version:        1.1.0
 Release:        1%{?dist}
-Summary:        Declarative .ratml terminal dialogs rendered with ratatui
+Summary:        declarative .ratml terminal dialogs rendered with ratatui
 License:        MIT
 URL:            https://github.com/arozoid/ratl
+Source0:        v1.1.0.tar.gz
 
 BuildArch:      noarch
 
@@ -13,7 +14,7 @@ BuildRequires:  findutils
 Requires:       glibc gcc-libs rust
 
 %description
-Declarative .ratml terminal dialogs rendered with ratatui
+declarative .ratml terminal dialogs rendered with ratatui
 
 %prep
 %setup -q
