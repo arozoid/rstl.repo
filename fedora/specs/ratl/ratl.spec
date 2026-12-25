@@ -1,5 +1,5 @@
 Name:           ratl
-Version:        0.6.1
+Version:        0.6.2
 Release:        1%{?dist}
 Summary:        JSON-driven terminal dialogs rendered with ratatui
 License:        MIT
@@ -37,6 +37,9 @@ install -Dm644 schema.json %{buildroot}/usr/share/doc/%{name}/schema.json
 /usr/share/doc/%{name}/schema.json
 
 %changelog
+* Fri Dec 25 2026 rstl.repo <rstl@arozoid.dev> - 0.6.2-1
+- Add shape/bar/line graph elements, button reset/focus actions, and dropdown menus
+
 * Sun Dec 20 2026 rstl.repo <rstl@arozoid.dev> - 0.6.1-1
 - Ship theme presets, flex layout primitives, wheel-scrolling selects and
   click-accurate sliders from ratl 0.6.x
