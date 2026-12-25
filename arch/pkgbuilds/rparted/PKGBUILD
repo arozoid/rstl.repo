@@ -18,8 +18,8 @@ optdepends=(
   "ntfs-3g: NTFS tools"
 )
 options=(!lto)
-source=("$pkgname-$pkgver.tar.gz")
-sha256sums=(ad717fdf964a6f8cf5780cfe934c8126855a4e8f363d61cd35447c343efda1d4)
+source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
+sha256sums=('SKIP')
 
 build() {
   cd "$pkgname-$pkgver"

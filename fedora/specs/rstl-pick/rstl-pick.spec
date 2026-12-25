@@ -31,8 +31,5 @@ install -m 0644 LICENSE %{buildroot}/usr/share/licenses/%{name}/LICENSE 2>/dev/n
 install -m 0644 LICENSE* %{buildroot}/usr/share/licenses/%{name}/ 2>/dev/null || true
 
 %changelog
-* Sun Dec 20 2026 rstl.repo <rstl@arozoid.dev> - 2.3.0-1
-- Add mouse wheel navigation and click/tap to launch from the visible row
-
 * Mon Oct 19 2026 rstl.repo <rstl@arozoid.dev> - %{version}-1
 - Initial Fedora package

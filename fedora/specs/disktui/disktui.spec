@@ -6,35 +6,30 @@ License:        MIT
 URL:            https://github.com/mkbula/disktui
 Source0:        v1.3.0.tar.gz
 
-BuildArch:      x86_64
+BuildArch:      noarch
 
-BuildRequires:  cargo
-BuildRequires:  rust
+BuildRequires:  coreutils
+BuildRequires:  findutils
 
-Requires:       libstdc++ parted e2fsprogs cryptsetup polkit which util-linux
+Requires:       gcc-libs parted e2fsprogs cryptsetup polkit which util-linux rustup
 
 %description
-A terminal-based disk management and partitioning utility built with Rust and
-Ratatui.
+TUI for disk management and partitioning
 
 %prep
 %setup -q
 
 %build
-cargo build --release --locked
+%configure
+make %{?_smp_mflags}
 
 %install
-install -Dm755 target/release/disktui %{buildroot}%{_bindir}/disktui
-install -Dm755 target/release/disktui-helper %{buildroot}%{_bindir}/disktui-helper
-install -Dm644 LICENSE %{buildroot}/usr/share/licenses/%{name}/LICENSE
-install -Dm644 README.md %{buildroot}/usr/share/doc/%{name}/README.md
+make install DESTDIR=%{buildroot}
 
-%files
-%{_bindir}/disktui
-%{_bindir}/disktui-helper
-/usr/share/licenses/%{name}/LICENSE
-/usr/share/doc/%{name}/README.md
+mkdir -p %{buildroot}/usr/share/licenses/%{name}
+install -m 0644 LICENSE %{buildroot}/usr/share/licenses/%{name}/LICENSE 2>/dev/null || true
+install -m 0644 LICENSE* %{buildroot}/usr/share/licenses/%{name}/ 2>/dev/null || true
 
 %changelog
-* Wed Oct 21 2026 rstl.repo <rstl@arozoid.dev> - %{version}-1
+* Mon Oct 19 2026 rstl.repo <rstl@arozoid.dev> - %{version}-1
 - Initial Fedora package

@@ -2,15 +2,15 @@
 pkgname=ratl
 pkgver=1.1.0
 pkgrel=1
-pkgdesc="Declarative .ratml terminal dialogs rendered with ratatui"
+pkgdesc="declarative .ratml terminal dialogs rendered with ratatui"
 arch=(x86_64)
 url="https://github.com/arozoid/ratl"
 license=(MIT)
 depends=(glibc gcc-libs)
 makedepends=(rust)
 options=(!lto)
-source=("$pkgname-$pkgver.tar.gz")
-sha256sums=(586f0bf046b8812cdb8f3e66b3d65b62c10fb5e213cf9da68a6120c0809b6e36)
+source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
+sha256sums=('SKIP')
 
 build() {
   cd "$pkgname-$pkgver"

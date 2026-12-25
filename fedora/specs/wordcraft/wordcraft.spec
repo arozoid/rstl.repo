@@ -13,7 +13,7 @@ BuildArch:      noarch
 BuildRequires:  coreutils
 BuildRequires:  findutils
 
-Requires:       dbus glibc libgcc libglvnd libX11 libxcb libXcursor libXi libxkbcommon libxkbcommon-x11 vulkan-loader wayland
+Requires:       dbus glibc libgcc libglvnd libX11 libxcb libXcursor libXi libxkbcommon libxkbcommon-x11 vulkan-loader wayland fuse fuse-libs python
 
 %description
 Writing and document design; an open-source, clean-room reimplementation of Microsoft Word, rebuilt in pure Rust

@@ -12,9 +12,8 @@ BuildArch:      noarch
 
 BuildRequires:  coreutils
 BuildRequires:  findutils
-BuildRequires:  python3
 
-Requires:       dbus glibc libgcc libglvnd libX11 libxcb libXcursor libXi libxkbcommon libxkbcommon-x11 vulkan-loader wayland fuse fuse-libs
+Requires:       dbus glibc libgcc libglvnd libX11 libxcb libXcursor libXi libxkbcommon libxkbcommon-x11 vulkan-loader wayland fuse fuse-libs python
 
 %description
 Image editing; an open-source, clean-room reimplementation of Adobe Photoshop, rebuilt in pure Rust
@@ -39,29 +38,7 @@ install -m 0755 %{SOURCE0} %{buildroot}/usr/bin/%{name}
 chmod +x %{SOURCE0}
 ./%{SOURCE0} --appimage-extract usr/share >/dev/null 2>&1 || true
 if [ -d squashfs-root/usr/share/applications ]; then
-    find squashfs-root/usr/share/applications -maxdepth 1 -type f -name '*.desktop' -exec sh -c 'for f do install -m 0644 "$f" "%{buildroot}/usr/share/applications/$(basename "$f")"; sed -i "s|^Exec=.*|Exec=/usr/bin/%{name}|" "%{buildroot}/usr/share/applications/$(basename "$f")"; done' sh {} +
-fi
-if ! find %{buildroot}/usr/share/applications -maxdepth 1 -type f -name '*.desktop' -print -quit | grep -q .; then
-    python3 - '%{name}' '%{summary}' '%{buildroot}/usr/share/applications/%{name}.desktop' squashfs-root/usr/share/metainfo squashfs-root/usr/share/icons <<'PYDESKTOP'
-import glob, os, sys, xml.etree.ElementTree as ET
-pkg, desc, output, metainfo, icons = sys.argv[1:]
-name, summary, icon = pkg, desc, pkg
-for path in glob.glob(os.path.join(metainfo, '*.metainfo.xml')) + glob.glob(os.path.join(metainfo, '*.appdata.xml')):
-    try:
-        root = ET.parse(path).getroot()
-        def value(tag):
-            e = root.find('.//' + tag)
-            return (e.text or '').strip() if e is not None else ''
-        name, summary, icon = value('name') or name, value('summary') or summary, value('icon') or icon
-        break
-    except (ET.ParseError, OSError):
-        continue
-for path in glob.glob(os.path.join(icons, '**', icon + '.*'), recursive=True):
-    icon = os.path.splitext(os.path.basename(path))[0]
-    break
-with open(output, 'w') as f:
-    f.write('[Desktop Entry]\nType=Application\nName=' + name.replace('\n', ' ') + '\nComment=' + summary.replace('\n', ' ') + '\nExec=/usr/bin/' + pkg + '\nIcon=' + icon + '\nTerminal=false\nCategories=Graphics;\n')
-PYDESKTOP
+    install -m 0644 squashfs-root/usr/share/applications/*.desktop %{buildroot}/usr/share/applications/ || true
 fi
 if [ -d squashfs-root/usr/share/icons ]; then
     cp -a squashfs-root/usr/share/icons %{buildroot}/usr/share/

@@ -6,7 +6,7 @@ License:        MIT
 URL:            https://github.com/yorukot/superfile
 Source0:        v1.6.0.tar.gz
 
-BuildArch:      x86_64
+BuildArch:      noarch
 
 BuildRequires:  coreutils
 BuildRequires:  findutils
@@ -31,5 +31,5 @@ install -m 0644 LICENSE %{buildroot}/usr/share/licenses/%{name}/LICENSE 2>/dev/n
 install -m 0644 LICENSE* %{buildroot}/usr/share/licenses/%{name}/ 2>/dev/null || true
 
 %changelog
-* Tue Oct 20 2026 rstl.repo <rstl@arozoid.dev> - %{version}-1
+* Mon Oct 19 2026 rstl.repo <rstl@arozoid.dev> - %{version}-1
 - Initial Fedora package
