@@ -1,6 +1,6 @@
 # Maintainer: arozoid
 pkgname=rparted
-pkgver=0.1.1
+pkgver=0.1.2
 pkgrel=1
 pkgdesc="ratl-based terminal partition manager"
 arch=(x86_64)

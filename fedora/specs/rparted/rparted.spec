@@ -1,10 +1,10 @@
 Name:           rparted
-Version:        0.1.1
+Version:        0.1.2
 Release:        1%{?dist}
 Summary:        ratl-based terminal partition manager
 License:        MIT
 URL:            https://github.com/arozoid/rparted
-Source0:        v0.1.1.tar.gz
+Source0:        v0.1.2.tar.gz
 
 BuildArch:      noarch
 
