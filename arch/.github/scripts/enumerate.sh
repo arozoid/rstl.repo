@@ -61,56 +61,81 @@ while [ "${#order[@]}" -lt "${#pkgs[@]}" ]; do
   fi
 done
 
-# shard assignment — spread packages out instead of bunching related ones:
-#   + at most MAX_PER_SLOT packages per slot (best effort)
-#   + packages with related in-repo dependencies (share a dep, or one needs the
-#     other) are pushed to different slots whenever a low-cost slot exists
-#   + round-robin start from the topo index keeps the load balanced
-max_per_slot=${MAX_PER_SLOT:-3}
+# shard assignment — keep in-repo dependency chains on the same shard so a
+# build can install its deps locally instead of polling/downloading another
+# shard's artifact (see .github/workflows/build.yml):
+#   + direct in-repo dependencies score highest (they must be built first)
+#   + packages sharing a dependency get a smaller bonus to keep families close
+#   + at most MAX_PER_SLOT packages per slot (best effort), ties broken by
+#     lighter slot load and round-robin start from the topo index
+max_per_slot=${MAX_PER_SLOT:-8}
 
-# related[pkg] = everyone "similar" to pkg: its in-repo deps, everyone that
-# depends on it, and everyone sharing any of its deps.
-declare -A related
+# shared[pkg] = packages sharing at least one in-repo dependency with pkg.
+declare -A shared
 for p in "${order[@]}"; do
-  list=" ${deps_of[$p]:-} "
+  [ -n "${deps_of[$p]:-}" ] || continue
+  list=""
   for q in "${order[@]}"; do
     [ "$q" = "$p" ] && continue
-    case " ${deps_of[$q]:-} " in
-      *" $p "*) list+=" $q " ;;
-    esac
-  done
-  for d in ${deps_of[$p]:-}; do
-    for q in "${order[@]}"; do
-      [ "$q" = "$p" ] && continue
+    for d in ${deps_of[$p]:-}; do
       case " ${deps_of[$q]:-} " in
-        *" $d "*) list+=" $q " ;;
+        *" $d "*) list+=" $q "; break ;;
       esac
     done
   done
-  related[$p]=$list
+  shared[$p]=$list
 done
+
+# affinity_of <pkg> <slot> -> score printed to stdout
+affinity_of() {
+  local p=$1 n=$2 score=0 q
+  for q in ${deps_of[$p]:-}; do
+    case " ${slot_pkgs[$n]:-} " in
+      *" $q "*) score=$((score + 10)) ;;
+    esac
+  done
+  for q in ${shared[$p]:-}; do
+    case " ${slot_pkgs[$n]:-} " in
+      *" $q "*) score=$((score + 1)) ;;
+    esac
+  done
+  printf '%s' "$score"
+}
 
 declare -A shard_of slot_pkgs slot_count
 for i in "${!order[@]}"; do
   p="${order[$i]}"
   start=$(( i % slots ))
   pick=""
-  pickcost=999
+  pickscore=-1
+  pickcount=999
   for (( k=0; k<slots; k++ )); do
     n=$(( (start + k) % slots ))
-    [ "${slot_count[$n]:-0}" -lt "$max_per_slot" ] || continue
-    cost=0
-    for q in ${related[$p]:-}; do
-      case " ${slot_pkgs[$n]:-} " in
-        *" $q "*) cost=$((cost + 1)) ;;
-      esac
-    done
-    if [ "$cost" -lt "$pickcost" ]; then
-      pickcost=$cost
+    c=${slot_count[$n]:-0}
+    [ "$c" -lt "$max_per_slot" ] || continue
+    score=$(affinity_of "$p" "$n")
+    if [ "$score" -gt "$pickscore" ] || { [ "$score" -eq "$pickscore" ] && [ "$c" -lt "$pickcount" ]; }; then
+      pickscore=$score
+      pickcount=$c
       pick=$n
-      [ "$cost" -eq 0 ] && break
     fi
   done
+  # best-effort cap: if every slot is at the limit, relax it and keep the
+  # strongest dependency affinity (lighter load breaks ties).
+  if [ -z "$pick" ]; then
+    pickscore=-1
+    pickcount=999
+    for (( k=0; k<slots; k++ )); do
+      n=$(( (start + k) % slots ))
+      c=${slot_count[$n]:-0}
+      score=$(affinity_of "$p" "$n")
+      if [ "$score" -gt "$pickscore" ] || { [ "$score" -eq "$pickscore" ] && [ "$c" -lt "$pickcount" ]; }; then
+        pickscore=$score
+        pickcount=$c
+        pick=$n
+      fi
+    done
+  fi
   [ -n "$pick" ] || { echo "enumerate.sh: no slot with capacity for $p" >&2; exit 1; }
   shard_of[$p]=$pick
   slot_pkgs[$pick]="${slot_pkgs[$pick]:-} $p "
