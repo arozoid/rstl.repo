@@ -1,12 +1,12 @@
 # Maintainer: rustle
 pkgname=rstl-pick
-pkgver=2.3.0
+pkgver=2.4.0
 pkgrel=1
 pkgdesc="Compact fuzzy-search TUI app picker for the rstl.sway desktop"
 arch=(x86_64)
 url="https://github.com/arozoid/rstl-pick"
 license=(MIT)
-depends=(glibc gcc-libs)
+depends=(glibc gcc-libs ratl)
 makedepends=(cargo rust)
 options=(!lto)
 # auto: release
