@@ -1,10 +1,10 @@
 Name:           rstl-pick
-Version:        2.6.0
+Version:        2.7.0
 Release:        1%{?dist}
 Summary:        Compact fuzzy-search TUI app picker for the rstl.sway desktop
 License:        MIT
 URL:            https://github.com/arozoid/rstl-pick
-Source0:        v2.6.0.tar.gz
+Source0:        v2.7.0.tar.gz
 
 BuildArch:      noarch
 
