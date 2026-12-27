@@ -1,10 +1,10 @@
 Name:           ratl
-Version:        1.3.3
+Version:        1.4.0
 Release:        1%{?dist}
 Summary:        declarative .ratml terminal dialogs rendered with ratatui
 License:        MIT
 URL:            https://github.com/arozoid/ratl
-Source0:        v1.3.3.tar.gz
+Source0:        v1.4.0.tar.gz
 
 BuildArch:      noarch
 
