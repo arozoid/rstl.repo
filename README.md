@@ -4,20 +4,17 @@ an umbrella repository for [rstl.sway](https://github.com/arozoid/rstl.sway/), p
 
 ## repository layout
 
-| endpoint | format | path |
+all package sources live in one place: `pkgbuilds/<pkg>/PKGBUILD` (alongside any helper files for that package). there are no separate per-distro source directories.
+
+| endpoint | format | how it is built |
 |---|---|---|
-| **arch (backwards compatibility)** | PKGBUILD | `pkgbuilds/<pkg>/PKGBUILD` |
-| **arch (future primary)** | PKGBUILD | `arch/pkgbuilds/<pkg>/PKGBUILD` |
-| **fedora** | PKGBUILD + .spec | `fedora/pkgs/<pkg>/PKGBUILD` + `fedora/specs/<pkg>/<pkg>.spec` |
-| **void linux** | XBPS package | `void/` (converted from built arch packages) |
+| **arch linux** | `.pkg.tar.*` | built from `pkgbuilds/<pkg>/` with `makepkg` |
+| **fedora** | `.rpm` | converted from built arch packages with `.github/scripts/pkg2rpm.sh` |
+| **void linux** | `.xbps` | converted from built arch packages with `.github/scripts/pkg2xbps.sh` |
 
-the root `pkgbuilds/` directory is still used for arch packages to keep existing workflows working. `arch/pkgbuilds/` currently mirrors it, with the intention of moving the primary arch package sources under `arch/` in the future.
+rpm and xbps conversions read names, versions, licenses, dependencies and file lists from the finished arch packages themselves (and use `pkgbuilds/` to recognize in-repo package names), so every distribution gets the same build without duplicate PKGBUILDs, `.spec` files or templates.
 
-the published `pacman` repository is served from `/arch/`, while the site root remains available as an alias for the old repository URL.
-
-fedora packages have their own directory, containing both PKGBUILDs and RPM spec files. the PKGBUILDs hold the reference build metadata, while the `.spec` files are used to build the actual RPMs.
-
-void works a little differently: rather than maintaining a separate package definition for every program, CI converts the finished arch packages into `.xbps` packages and indexes them using `xbps-rindex`. this happens alongside the RPM builds.
+package files are hosted on github releases. pacman and xbps clients use the release URLs directly, while github pages serves dnf metadata under `/fedora/` (with package downloads pointing back to github releases) and keeps the pacman database metadata for compatibility.
 
 ## release snapshots and github pages
 
@@ -152,23 +149,6 @@ sudo dnf install <package>
 
 dnf metadata is hosted on GitHub Pages; package downloads point to the [latest GitHub Release](https://github.com/arozoid/rstl.repo/releases/latest). older snapshots remain available from previous releases.
 
-### building RPMs
-
-to build the RPM packages from their spec files:
-
-```bash
-cd fedora
-./build.sh
-```
-
-to build a particular package instead:
-
-```bash
-./build.sh vectorcraft
-```
-
-this requires `rpmbuild`, available through the `rpm-build` package.
-
 ## usage - void linux (xbps)
 
 add the repository to `/etc/xbps.d/0-rstl.conf`:
@@ -188,45 +168,49 @@ package files and xbps repository metadata are hosted on the [latest GitHub Rele
 
 ## adding a new package
 
-1. create a package directory under `pkgbuilds/<pkgname>/` for the current arch layout, and `arch/pkgbuilds/<pkgname>/` for the future layout.
-2. add the fedora build files:
-   - `fedora/pkgs/<pkgname>/PKGBUILD`
-   - `fedora/specs/<pkgname>/<pkgname>.spec`
-3. add an `# auto:` marker to the PKGBUILDs if the package should track its upstream version:
+1. create `pkgbuilds/<pkgname>/` with a `PKGBUILD` (plus any patches, helper scripts or other files it needs).
+2. add an `# auto:` marker to the PKGBUILD if the package should track its upstream version:
    - `# auto: release` uses the latest upstream release tag, with a leading `v` stripped.
    - `# auto: date` uses the current date in `YYYYMMDD` format.
-4. push the changes to `main`. CI will pick up the new package and build it automatically.
+3. push the changes to `main`. CI picks up `pkgbuilds/` automatically, builds the arch package, and converts it to RPM and XBPS — there is nothing else to add.
 
-there's no need to add anything to the void directory. CI converts the finished arch packages into XBPS packages automatically.
+## building locally
 
-## building locally (arch)
+### arch
+
+on an arch system with `base-devel` installed:
 
 ```bash
-chmod +x build.sh
 ./build.sh
 ```
 
-## building locally (fedora)
+this builds everything in `pkgbuilds/` in dependency order into `repo/` and creates a pacman database there. to build just one package, run `bash .github/scripts/build-pkg.sh <pkgname>`; its `.pkg.tar.*` output lands in `out/<pkgname>/`.
+
+### fedora (rpm)
+
+rpm packages are converted from built arch packages rather than built from separate `.spec` files. after `./build.sh` (or after downloading `.pkg.tar.*` files from a release), on a system with `rpmbuild` (`rpm-build` on Fedora), `zstd` and `file`:
 
 ```bash
-chmod +x fedora/build.sh
-./fedora/build.sh
+mkdir -p out/rpm
+for p in repo/*.pkg.tar.*; do
+  bash .github/scripts/pkg2rpm.sh "$p" out/rpm
+done
+createrepo_c out/rpm
 ```
 
-## building locally (void)
+### void (xbps)
+
+xbps packages are converted the same way and need the `xbps` tools (`xbps-create`, `xbps-rindex`):
 
 ```bash
-chmod +x void/build.sh
-./void/build.sh
+mkdir -p out/xbps
+for p in repo/*.pkg.tar.*; do
+  bash .github/scripts/pkg2xbps.sh "$p" out/xbps
+done
+xbps-rindex -a out/xbps/*.xbps
 ```
 
-this requires the xbps tools:
-
-```bash
-sudo xbps-install -Sy xbps
-```
-
-if you're building from a non-void system, run the build inside the official void container. see [`void/README.md`](void/README.md) for details.
+on non-void systems you can run that inside the official void container (`ghcr.io/void-linux/void-glibc-full`) with the repository mounted. CI signs and publishes the xbps metadata with the key in `keys/rstl-repo.pem`.
 
 ---
 

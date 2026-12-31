@@ -17,4 +17,5 @@ rpmbuild/
 *.xbps
 *.xbps.sig2
 *-repodata
-void/repo/
+__pycache__/
+*.pyc

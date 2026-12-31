@@ -376,10 +376,10 @@ jobs:
           set -euo pipefail
           xbps-rindex -a /tmp/xbps/*.xbps
           xbps-rindex -s \
-            --privkey void/keys/rstl-repo.pem \
+            --privkey keys/rstl-repo.pem \
             --signedby "rstl.repo <rstl@arozoid.github.io>" \
             /tmp/xbps
-          xbps-rindex -S --privkey void/keys/rstl-repo.pem /tmp/xbps/*.xbps
+          xbps-rindex -S --privkey keys/rstl-repo.pem /tmp/xbps/*.xbps
           ls -la /tmp/xbps
 
       - name: Smoke test — xbps must resolve every package
@@ -586,10 +586,10 @@ jobs:
           find /tmp/releases -type f -name '*.xbps' -exec cp -t /tmp/repo/void {} +
           xbps-rindex -a /tmp/repo/void/*.xbps
           xbps-rindex -s \
-            --privkey void/keys/rstl-repo.pem \
+            --privkey keys/rstl-repo.pem \
             --signedby "rstl.repo <rstl@arozoid.github.io>" \
             /tmp/repo/void
-          xbps-rindex -S --privkey void/keys/rstl-repo.pem /tmp/repo/void/*.xbps
+          xbps-rindex -S --privkey keys/rstl-repo.pem /tmp/repo/void/*.xbps
           rm -f /tmp/repo/void/*.xbps
           ls -la /tmp/repo/void
 
